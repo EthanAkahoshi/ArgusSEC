@@ -11,9 +11,9 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 ## 1. Accounts and keys
 
-- [ ] Create a Supabase project ([guide](guides/supabase-setup.md)) and save the DB password
-- [ ] Collect the project URL, anon key, service_role key and direct DB connection string
-- [ ] Auth: email provider only; turn off "Confirm email" for local dev
+- [x] Create a Supabase project ([guide](guides/supabase-setup.md)) and save the DB password
+- [x] Collect the project URL, anon key, service_role key and direct DB connection string
+- [x] Auth: email provider only; turn off "Confirm email" for local dev
 - [ ] Create an OpenAI API key and set a spend limit
 
 ## 2. Backend scaffold
@@ -21,7 +21,7 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 - [x] `uv add` the runtime and dev deps listed in [backend-setup.md](guides/backend-setup.md#init-from-empty-backend)
 - [x] Add `[build-system]` and hatch wheel config to `pyproject.toml` so `from app...` imports work
 - [x] `app/config.py`: pydantic-settings that fails fast on missing env vars
-- [ ] Create `backend/.env` (gitignored) with `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `OPENAI_API_KEY`, `ALLOWED_ORIGINS`
+- [x] Create `backend/.env` (gitignored) with `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `OPENAI_API_KEY`, `ALLOWED_ORIGINS`
 - [x] `app/main.py` with `GET /health` and CORS
 - [x] `uv run uvicorn app.main:app --reload` returns 200 on `/health`
 - [x] Set up pytest and ruff; `pytest -m "not integration"` passes
