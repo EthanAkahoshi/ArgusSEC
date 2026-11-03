@@ -7,7 +7,7 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 - [x] Python 3.12+, Node 20+
 - [x] Install `uv` and `pnpm`
 - [x] Download the SEC sample: `uv run data/download.py` (25 10-Ks, 2021–2025)
-- [ ] Put your own contact in `USER_AGENT` in `data/download.py`
+- [x] Put your own contact in `USER_AGENT` in `data/download.py`
 
 ## 1. Accounts and keys
 
