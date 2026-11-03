@@ -1,0 +1,36 @@
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+class Settings(BaseSettings):
+    # extra="ignore": unrelated keys in .env (e.g. DATABASE_PASSWORD) shouldn't block startup.
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
+
+    SUPABASE_URL: str
+    SUPABASE_ANON_KEY: str
+    SUPABASE_SERVICE_ROLE_KEY: SecretStr
+    # Direct/session connection; Alembic can't run through the transaction pooler.
+    DATABASE_URL: str
+    # The OpenAI SDK would read this from os.environ; pass settings.OPENAI_API_KEY explicitly instead.
+    OPENAI_API_KEY: SecretStr
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    OPENAI_EMBEDDING_DIMENSIONS: int = 1536
+    # NoDecode: accept a plain comma-separated string instead of JSON.
+    ALLOWED_ORIGINS: Annotated[list[str], NoDecode]
+
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def split_origins(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+settings = Settings()

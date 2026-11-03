@@ -1,0 +1,90 @@
+# Todos
+
+Build order follows [architecture.md](architecture.md#implementation-sequence), except that retrieval comes before auth and UI. Retrieval quality is the biggest risk, so prove it from a script first.
+
+## 0. Local setup
+
+- [x] Python 3.12+, Node 20+
+- [x] Install `uv` and `pnpm`
+- [x] Download the SEC sample: `uv run data/download.py` (25 10-Ks, 2021–2025)
+- [ ] Put your own contact in `USER_AGENT` in `data/download.py`
+
+## 1. Accounts and keys
+
+- [ ] Create a Supabase project ([guide](guides/supabase-setup.md)) and save the DB password
+- [ ] Collect the project URL, anon key, service_role key and direct DB connection string
+- [ ] Auth: email provider only; turn off "Confirm email" for local dev
+- [ ] Create an OpenAI API key and set a spend limit
+
+## 2. Backend scaffold
+
+- [x] `uv add` the runtime and dev deps listed in [backend-setup.md](guides/backend-setup.md#init-from-empty-backend)
+- [x] Add `[build-system]` and hatch wheel config to `pyproject.toml` so `from app...` imports work
+- [x] `app/config.py`: pydantic-settings that fails fast on missing env vars
+- [ ] Create `backend/.env` (gitignored) with `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `OPENAI_API_KEY`, `ALLOWED_ORIGINS`
+- [x] `app/main.py` with `GET /health` and CORS
+- [x] `uv run uvicorn app.main:app --reload` returns 200 on `/health`
+- [x] Set up pytest and ruff; `pytest -m "not integration"` passes
+
+## 3. Database schema (Alembic)
+
+- [x] `uv run alembic init alembic`; point `env.py` at the app metadata and `settings.DATABASE_URL` (a port-5432 session connection, not the 6543 transaction pooler)
+- [x] SQLAlchemy models: `source_documents`, `document_chunks`, `profiles`, `chat_threads`, `chat_messages`, `message_citations`
+- [x] Generate the first migration, then add by hand: `create extension vector`, `vector(1536)`, a generated `tsvector`, HNSW and GIN indexes, RLS and policies
+- [x] Review it, then `uv run alembic upgrade head`; check the tables in the Supabase dashboard
+
+## 4. Ingestion (`backend/ingest/`)
+
+- [ ] Parse 10-K HTML into Markdown; keep page and section markers for citations
+- [ ] Chunk with section and page metadata (ticker, year, filing date, accession number, source offsets)
+- [ ] Embed with OpenAI in batches
+- [ ] Write documents and chunks to Supabase; make reruns idempotent (key on accession number)
+- [ ] Unit tests for parsing and chunking
+- [ ] Run on all 25 filings and sanity-check the chunk counts and a few rows
+
+## 5. Retrieval (`app/retrieval/`)
+
+- [ ] pgvector semantic query
+- [ ] Postgres full-text query
+- [ ] RRF fusion in Python, with unit tests
+- [ ] Neighbor-chunk lookup
+- [ ] CLI or notebook check: run the 10 [client brief](client-brief.md#example-analyst-questions) questions and confirm the right passages come back
+
+## 6. Agent and grounding
+
+- [ ] `assistant/outputs.py`: `GroundedAnswer`, `Citation`, `SourcePassage`
+- [ ] `assistant/instructions.md`: answer only from passages, cite every claim, say so when evidence is missing, no investment advice
+- [ ] PydanticAI agent with tools: `search_filings`, `read_chunk`, `read_surrounding_chunks`
+- [ ] `grounding/validator.py`: every citation must map to a retrieved chunk; otherwise return a controlled failure
+- [ ] Tests for citation extraction and grounding enforcement
+- [ ] Run the 10 questions end to end; question 10 must refuse to infer beyond the filings
+
+## 7. Auth and chat API
+
+- [ ] `auth/dependencies.py`: verify the bearer token against Supabase Auth and provide `get_current_user`
+- [ ] Thread CRUD endpoints, scoped to the user (403 on other users' threads)
+- [ ] `POST /chat/stream` streams AI SDK-compatible parts with text deltas and citations
+- [ ] Persist messages and citations after the run succeeds
+
+## 8. Frontend
+
+- [ ] Scaffold per [frontend-setup.md](guides/frontend-setup.md); add `.npmrc` with `minimum-release-age=10080`
+- [ ] `src/lib/env.ts`, `supabase.ts`, `http.ts`, `api.ts`
+- [ ] Email sign-in and sign-up pages, plus protected routes
+- [ ] Thread list and chat page using AI SDK `useChat` pointed at FastAPI
+- [ ] Citation chips that open the source passage (company, filing, date, page, excerpt)
+- [ ] Empty, loading and error states (network/CORS errors shown separately from HTTP errors)
+- [ ] `pnpm tsc --noEmit` and `pnpm lint` pass
+
+## 9. Deploy (Railway)
+
+- [ ] Backend service: uvicorn start command and env vars
+- [ ] Frontend service: static Vite build and `VITE_*` env vars
+- [ ] Set `ALLOWED_ORIGINS` to the frontend URL; add the frontend URL to the Supabase Auth redirect list
+- [ ] Production smoke test: sign up, ask a question, open a citation
+
+## 10. Pilot readiness
+
+- [ ] Re-enable "Confirm email"; restrict sign-up to Driftwood emails
+- [ ] Keep a regression list of the 10 questions with expected sources
+- [ ] Hand off to the 5-analyst pilot
