@@ -70,7 +70,7 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 - [ ] Scaffold per [frontend-setup.md](guides/frontend-setup.md); add `.npmrc` with `minimum-release-age=10080`
 - [ ] `src/lib/env.ts`, `supabase.ts`, `http.ts`, `api.ts`
-- [ ] Email sign-in and sign-up pages, plus protected routes
+- [x] Email sign-in and sign-up pages, plus protected routes
 - [ ] Thread list and chat page using AI SDK `useChat` pointed at FastAPI
 - [ ] Citation chips that open the source passage (company, filing, date, page, excerpt)
 - [ ] Empty, loading and error states (network/CORS errors shown separately from HTTP errors)
