@@ -45,8 +45,7 @@ def main() -> None:
         index_elements=["accession_number"],
         set_={key: statement.excluded[key] for key in rows[0] if key != "accession_number"},
     )
-    # psycopg 3 driver, same as Alembic; the default postgresql:// would look for psycopg2.
-    engine = create_engine(settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1))
+    engine = create_engine(settings.sqlalchemy_database_url)
     with engine.begin() as connection:
         connection.execute(statement)
 

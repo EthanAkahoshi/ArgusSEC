@@ -44,11 +44,11 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 ## 5. Retrieval (`app/retrieval/`)
 
-- [ ] pgvector semantic query
-- [ ] Postgres full-text query
-- [ ] RRF fusion in Python, with unit tests
-- [ ] Neighbor-chunk lookup
-- [ ] CLI or notebook check: run the 10 [client brief](client-brief.md#example-analyst-questions) questions and confirm the right passages come back
+- [x] pgvector semantic query
+- [x] Postgres full-text query (lexemes OR'd, standalone numbers dropped; years go through the filter)
+- [x] RRF fusion in Python, with unit tests
+- [x] Neighbor-chunk lookup
+- [x] CLI check (`uv run python -m evals.check_retrieval`): run the 10 [client brief](client-brief.md#example-analyst-questions) questions and confirm the right passages come back. Single-company questions retrieve the right filings; multi-company ones (6–10) need one filtered search per company, which is the agent's job
 
 ## 6. Agent and grounding
 
@@ -61,17 +61,17 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 ## 7. Auth and chat API
 
-- [ ] `auth/dependencies.py`: verify the bearer token against Supabase Auth and provide `get_current_user`
-- [ ] Thread CRUD endpoints, scoped to the user (403 on other users' threads)
+- [x] `auth/dependencies.py`: verify the bearer token against Supabase Auth and provide `get_current_user`
+- [x] Thread CRUD endpoints, scoped to the user (403 on other users' threads)
 - [ ] `POST /chat/stream` streams AI SDK-compatible parts with text deltas and citations
 - [ ] Persist messages and citations after the run succeeds
 
 ## 8. Frontend
 
-- [ ] Scaffold per [frontend-setup.md](guides/frontend-setup.md); add `.npmrc` with `minimum-release-age=10080`
-- [ ] `src/lib/env.ts`, `supabase.ts`, `http.ts`, `api.ts`
+- [x] Scaffold per [frontend-setup.md](guides/frontend-setup.md); add `.npmrc` with `minimum-release-age=10080`
+- [x] `src/lib/env.ts`, `supabase.ts`, `http.ts`, `api.ts`
 - [x] Email sign-in and sign-up pages, plus protected routes
-- [ ] Thread list and chat page using AI SDK `useChat` pointed at FastAPI
+- [x] Thread list and chat page using AI SDK `useChat` pointed at FastAPI
 - [ ] Citation chips that open the source passage (company, filing, date, page, excerpt)
 - [ ] Empty, loading and error states (network/CORS errors shown separately from HTTP errors)
 - [ ] `pnpm tsc --noEmit` and `pnpm lint` pass

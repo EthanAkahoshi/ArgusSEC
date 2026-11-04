@@ -148,8 +148,7 @@ def main() -> None:
 
     # The SDK backs off on 429 rate limits (honouring retry-after); the full run hits the per-minute cap.
     client = OpenAI(api_key=settings.OPENAI_API_KEY.get_secret_value(), max_retries=20)
-    # psycopg 3 driver, same as Alembic; the default postgresql:// would look for psycopg2.
-    engine = create_engine(settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1))
+    engine = create_engine(settings.sqlalchemy_database_url)
     with engine.connect() as connection:
         documents = load_documents(connection, [filing["accession_number"] for filing, _ in filings])
 

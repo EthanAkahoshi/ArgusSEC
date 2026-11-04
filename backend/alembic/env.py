@@ -13,11 +13,8 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# Use psycopg 3 (installed) instead of SQLAlchemy's default psycopg2 driver for postgresql://.
 # Not passed through config.set_main_option because ConfigParser chokes on % in encoded passwords.
-DATABASE_URL = settings.DATABASE_URL.replace(
-    "postgresql://", "postgresql+psycopg://", 1
-)
+DATABASE_URL = settings.sqlalchemy_database_url
 
 
 def include_object(obj, name, type_, reflected, compare_to) -> bool:

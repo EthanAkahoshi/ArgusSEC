@@ -34,5 +34,10 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
+    @property
+    def sqlalchemy_database_url(self) -> str:
+        # psycopg 3 driver (installed); SQLAlchemy's default for postgresql:// is psycopg2.
+        return self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+
 
 settings = Settings()
