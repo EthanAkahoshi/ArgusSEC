@@ -24,6 +24,7 @@ exclude-newer = "7 days"
 
 [dependency-groups]
 dev = [
+    "docling==2.143.1",
     "pytest==9.1.1",
     "ruff==0.17.3",
 ]
@@ -36,4 +37,6 @@ build-backend = "hatchling.build"
 packages = ["app"]
 
 [tool.pytest.ini_options]
+# ingest/ is a script folder outside the installed app package.
+pythonpath = ["."]
 markers = ["integration: needs live OpenAI / Supabase credentials"]
