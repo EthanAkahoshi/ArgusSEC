@@ -30,6 +30,11 @@ class SourcePassage(BaseModel):
     source_url: str
     content: str
 
+    @property
+    def location(self) -> str:
+        # 26 chunks have neither; the filing metadata still identifies those.
+        return f"p. {self.page}" if self.page is not None else self.section or ""
+
 
 def _filtered(
     statement: Select, tickers: list[str] | None, fiscal_years: list[int] | None

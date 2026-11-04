@@ -1,5 +1,10 @@
 import os
 
+from pydantic_ai import models
+
+# A test that forgets its fake model must fail, not reach OpenAI and spend money.
+models.ALLOW_MODEL_REQUESTS = False
+
 # app.config builds `settings` at import time; give it fake values so tests never need a real .env.
 os.environ.update(
     {

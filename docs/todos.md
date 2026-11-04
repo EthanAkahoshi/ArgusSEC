@@ -52,11 +52,11 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 ## 6. Agent and grounding
 
-- [ ] `assistant/outputs.py`: `GroundedAnswer`, `Citation`, `SourcePassage`
-- [ ] `assistant/instructions.md`: answer only from passages, cite every claim, say so when evidence is missing, no investment advice
-- [ ] PydanticAI agent with tools: `search_filings`, `read_chunk`, `read_surrounding_chunks`
-- [ ] `grounding/validator.py`: every citation must map to a retrieved chunk; otherwise return a controlled failure
-- [ ] Tests for citation extraction and grounding enforcement
+- [x] `assistant/outputs.py`: `GroundedAnswer`, `Citation`, `SourcePassage`
+- [x] `assistant/instructions.md`: answer only from passages, cite every claim, say so when evidence is missing, no investment advice
+- [x] PydanticAI agent with tools: `search_filings`, `read_chunk`, `read_surrounding_chunks`
+- [x] `grounding/validator.py`: every citation must map to a retrieved chunk; otherwise return a controlled failure
+- [x] Tests for citation extraction and grounding enforcement
 - [ ] Run the 10 questions end to end; question 10 must refuse to infer beyond the filings
 
 ## 7. Auth and chat API

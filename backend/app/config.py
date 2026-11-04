@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     # The OpenAI SDK would read this from os.environ; pass settings.OPENAI_API_KEY explicitly instead.
     OPENAI_API_KEY: SecretStr
+    OPENAI_CHAT_MODEL: str = "gpt-5.4-mini"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     # NoDecode: accept a plain comma-separated string instead of JSON.

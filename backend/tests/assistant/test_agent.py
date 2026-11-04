@@ -1,0 +1,211 @@
+import asyncio
+import uuid
+from datetime import date
+
+import pytest
+from openai import AsyncOpenAI
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from app.assistant import agent as agent_module
+from app.assistant.agent import OVER_BUDGET, AnswerFailed, agent, answer
+from app.retrieval import retriever
+from app.retrieval.queries import SourcePassage
+
+ROW = "| North America | $14,877 | $24,967 |"
+TABLE = f"|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n| - | - | - |\n{ROW}"
+OPENAI = AsyncOpenAI(api_key="test")
+
+
+def passage(content: str = TABLE) -> SourcePassage:
+    return SourcePassage(
+        chunk_id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        chunk_index=1,
+        ticker="AMZN",
+        fiscal_year=2024,
+        form="10-K",
+        filing_date=date(2025, 2, 7),
+        section="Item 7.",
+        page=None,
+        source_url="https://www.sec.gov/x.htm",
+        content=content,
+    )
+
+
+SOURCE = passage()
+
+
+def search(**args) -> ToolCallPart:
+    return ToolCallPart("search_filings", {"query": "income", **args})
+
+
+def draft(chunk_id: uuid.UUID, quote: str = ROW, text: str = "Income rose [1].") -> dict:
+    citation = {"number": 1, "chunk_id": str(chunk_id), "quote": quote}
+    return {"answer": text, "citations": [citation]}
+
+
+REFUSAL = {"answer": "Not in the filings.", "citations": [], "insufficient_evidence": True}
+
+
+class Script:
+    """Plays one model turn per list; a dict is the final answer. The last turn repeats."""
+
+    def __init__(self, *turns) -> None:
+        self.turns = list(turns)
+        self.seen = []
+
+    def __call__(self, messages, info: AgentInfo) -> ModelResponse:
+        self.seen = messages
+        turn = self.turns.pop(0) if len(self.turns) > 1 else self.turns[0]
+        if isinstance(turn, Exception):
+            raise turn
+        if isinstance(turn, dict):
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, turn)])
+        return ModelResponse(parts=turn)
+
+    def parts(self, kind) -> list:
+        return [p for message in self.seen for p in message.parts if isinstance(p, kind)]
+
+    def retries(self) -> list[str]:
+        return [p.content for p in self.parts(ToolReturnPart) if p.outcome == "retried"]
+
+
+def run(script: Script, question: str = "How did income change?"):
+    async def go():
+        with agent.override(model=FunctionModel(script)):
+            return await answer(None, OPENAI, question)
+
+    return asyncio.run(go())
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    """Fake retrieval: records each call and returns SOURCE."""
+    made = []
+
+    async def fake_search(engine, openai, query, tickers, fiscal_years, k):
+        made.append(("search", tickers, fiscal_years))
+        return [SOURCE]
+
+    async def fake_neighbors(engine, chunk_id, before, after):
+        made.append(("neighbors", chunk_id, before, after))
+        return [SOURCE] if chunk_id == SOURCE.chunk_id else []
+
+    monkeypatch.setattr(retriever, "search", fake_search)
+    monkeypatch.setattr(retriever, "neighbors", fake_neighbors)
+    return made
+
+
+def test_answer_cites_a_searched_passage(calls):
+    script = Script([search()], draft(SOURCE.chunk_id))
+    result = run(script)
+    assert result.answer == "Income rose [1]."
+    assert result.cited_passages == [SOURCE]
+
+
+def test_tool_output_keeps_content_unmodified_and_names_the_location(calls):
+    script = Script([search()], draft(SOURCE.chunk_id))
+    run(script)
+    [returned] = script.parts(ToolReturnPart)
+    assert TABLE in returned.content
+    assert str(SOURCE.chunk_id) in returned.content
+    assert "AMZN FY2024 10-K, filed 2025-02-07, Item 7." in returned.content
+
+
+def test_search_filters_reach_the_retriever(calls):
+    run(Script([search(ticker="AMZN", fiscal_years=[2024])], draft(SOURCE.chunk_id)))
+    assert calls == [("search", ["AMZN"], [2024])]
+
+
+def test_unknown_ticker_retries_without_touching_retrieval(calls):
+    script = Script([search(ticker="Apple")], [search(ticker="AAPL")], draft(SOURCE.chunk_id))
+    run(script)
+    assert calls == [("search", ["AAPL"], None)]
+    assert script.retries()
+
+
+def test_read_chunk_adds_to_the_ledger(calls):
+    chunk_id = str(SOURCE.chunk_id)
+    run(Script([ToolCallPart("read_chunk", {"chunk_id": chunk_id})], draft(SOURCE.chunk_id)))
+    assert calls == [("neighbors", SOURCE.chunk_id, 0, 0)]
+
+
+def test_surrounding_chunks_are_read_and_their_range_is_bounded(calls):
+    chunk_id = str(SOURCE.chunk_id)
+    too_wide = ToolCallPart("read_surrounding_chunks", {"chunk_id": chunk_id, "before": 9})
+    fine = ToolCallPart("read_surrounding_chunks", {"chunk_id": chunk_id, "before": 2})
+    run(Script([too_wide], [fine], draft(SOURCE.chunk_id)))
+    assert calls == [("neighbors", SOURCE.chunk_id, 2, 1)]
+
+
+def test_unknown_chunk_reports_nothing_found(calls):
+    script = Script([ToolCallPart("read_chunk", {"chunk_id": str(uuid.uuid4())})], [search()], REFUSAL)
+    run(script)
+    assert script.parts(ToolReturnPart)[0].content == "No passages found."
+
+
+def test_soft_cap_stops_retrieval_and_tells_the_model_to_answer(calls, monkeypatch):
+    monkeypatch.setattr(agent_module, "MAX_SEARCHES", 1)
+    script = Script([search()], [search()], draft(SOURCE.chunk_id))
+    run(script)
+    assert len(calls) == 1
+    assert script.parts(ToolReturnPart)[1].content == OVER_BUDGET
+
+
+def test_invented_chunk_is_corrected_on_retry(calls):
+    script = Script([search()], draft(uuid.uuid4()), draft(SOURCE.chunk_id))
+    assert run(script).cited_passages == [SOURCE]
+    assert "not retrieved" in script.retries()[0]
+
+
+def test_chunk_from_an_earlier_turn_must_be_read_again(calls):
+    earlier = passage("Earlier answer passage that was not retrieved in this run.")
+    script = Script(
+        [search()],
+        draft(earlier.chunk_id, earlier.content),
+        draft(SOURCE.chunk_id),
+    )
+    assert run(script).cited_passages == [SOURCE]
+
+
+def test_exhausted_retries_fail_without_leaking_the_draft(calls):
+    invented = "Income tripled because of AI [1]."
+    with pytest.raises(AnswerFailed) as failure:
+        run(Script([search()], draft(uuid.uuid4(), text=invented)))
+    assert failure.value.reason == "grounding"
+    assert "tripled" not in str(failure.value)
+
+
+def test_refusal_without_a_search_fails(calls):
+    with pytest.raises(AnswerFailed) as failure:
+        run(Script(REFUSAL))
+    assert failure.value.reason == "grounding"
+
+
+def test_refusal_after_a_search_is_an_answer(calls):
+    result = run(Script([search()], REFUSAL))
+    assert result.insufficient_evidence and result.cited_passages == []
+
+
+def test_usage_limit_is_a_controlled_failure(calls):
+    with pytest.raises(AnswerFailed) as failure:
+        run(Script([search()]))
+    assert failure.value.reason == "limit"
+
+
+def test_model_outage_is_a_controlled_failure(calls):
+    with pytest.raises(AnswerFailed) as failure:
+        run(Script(ModelHTTPError(status_code=500, model_name="test")))
+    assert failure.value.reason == "upstream"
+
+
+def test_runs_share_no_ledger(calls):
+    run(Script([search()], draft(SOURCE.chunk_id)))
+    with pytest.raises(AnswerFailed):
+        run(Script([search(query="other")], draft(uuid.uuid4())))
+    script = Script(draft(SOURCE.chunk_id))
+    with pytest.raises(AnswerFailed):
+        run(script)
+    assert "not retrieved" in script.retries()[0]

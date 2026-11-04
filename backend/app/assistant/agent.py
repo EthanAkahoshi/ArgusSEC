@@ -1,0 +1,170 @@
+import uuid
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Annotated, Literal
+
+from openai import AsyncOpenAI
+from pydantic import Field
+from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai.exceptions import (
+    ModelAPIError,
+    UnexpectedModelBehavior,
+    UsageLimitExceeded,
+)
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.usage import RunUsage, UsageLimits
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.assistant.deps import AgentDeps
+from app.assistant.outputs import DraftAnswer, GroundedAnswer
+from app.config import settings
+from app.grounding.validator import GroundingError, validate
+from app.retrieval import retriever
+from app.retrieval.queries import SourcePassage
+
+Ticker = Literal["AAPL", "AMZN", "GOOGL", "MSFT", "NVDA"]
+
+SEARCH_K = 6
+# Soft caps: past these, tools tell the model to answer, so analysts get a partial answer.
+MAX_SEARCHES = 12
+MAX_READS = 6
+OVER_BUDGET = "Retrieval budget used. Answer from what you have and say what wasn't covered."
+# Hard caps for a run that ignores the soft ones.
+LIMITS = UsageLimits(request_limit=10, tool_calls_limit=24, total_tokens_limit=300_000)
+# Reasoning tokens count against this too, so it sits above the longest expected answer.
+MAX_OUTPUT_TOKENS = 8_000
+
+FAILURE_MESSAGES = {
+    "grounding": "I couldn't verify an answer against the filings, so I'm not showing one.",
+    "limit": "That question needs more searching than one answer allows. Try fewer companies or years.",
+    "upstream": "The language model is unavailable right now. Try again shortly.",
+}
+
+
+class AnswerFailed(Exception):
+    """A controlled failure; its message is safe to show and never holds unverified answer text."""
+
+    def __init__(self, reason: Literal["grounding", "limit", "upstream"]) -> None:
+        super().__init__(FAILURE_MESSAGES[reason])
+        self.reason = reason
+
+
+agent = Agent(
+    deps_type=AgentDeps,
+    output_type=DraftAnswer,
+    instructions=(Path(__file__).parent / "instructions.md").read_text(encoding="utf-8"),
+    retries={"tools": 2, "output": 2},
+    model_settings={"max_tokens": MAX_OUTPUT_TOKENS},
+)
+
+
+def recorded(deps: AgentDeps, passages: list[SourcePassage]) -> str:
+    """Add passages to the ledger and render them; content stays unmodified so quotes can match."""
+    if not passages:
+        return "No passages found."
+    deps.ledger.update({passage.chunk_id: passage for passage in passages})
+    return "\n\n".join(
+        f"chunk_id: {passage.chunk_id}\n"
+        f"{passage.ticker} FY{passage.fiscal_year} {passage.form}, filed {passage.filing_date}, "
+        f"{passage.location}\n{passage.content}"
+        for passage in passages
+    )
+
+
+@agent.tool
+async def search_filings(
+    ctx: RunContext[AgentDeps],
+    query: str,
+    ticker: Ticker | None = None,
+    fiscal_years: list[int] | None = None,
+) -> str:
+    """Search the filings by meaning and keywords.
+
+    Args:
+        query: What to look for, in plain words.
+        ticker: Limit the search to one company.
+        fiscal_years: Limit the search to these fiscal years.
+    """
+    deps = ctx.deps
+    if deps.searches >= MAX_SEARCHES:
+        return OVER_BUDGET
+    deps.searches += 1
+    tickers = [ticker] if ticker else None
+    passages = await retriever.search(
+        deps.engine, deps.openai, query, tickers, fiscal_years, k=SEARCH_K
+    )
+    return recorded(deps, passages)
+
+
+@agent.tool
+async def read_chunk(ctx: RunContext[AgentDeps], chunk_id: uuid.UUID) -> str:
+    """Read one passage by its chunk_id.
+
+    Args:
+        chunk_id: The id of a passage.
+    """
+    return await read(ctx.deps, chunk_id, 0, 0)
+
+
+@agent.tool
+async def read_surrounding_chunks(
+    ctx: RunContext[AgentDeps],
+    chunk_id: uuid.UUID,
+    before: Annotated[int, Field(ge=0, le=3)] = 1,
+    after: Annotated[int, Field(ge=0, le=3)] = 1,
+) -> str:
+    """Read a passage with the chunks around it, in reading order.
+
+    Args:
+        chunk_id: The id of the passage in the middle.
+        before: Chunks to read before it.
+        after: Chunks to read after it.
+    """
+    return await read(ctx.deps, chunk_id, before, after)
+
+
+async def read(deps: AgentDeps, chunk_id: uuid.UUID, before: int, after: int) -> str:
+    if deps.reads >= MAX_READS:
+        return OVER_BUDGET
+    deps.reads += 1
+    return recorded(deps, await retriever.neighbors(deps.engine, chunk_id, before, after))
+
+
+@agent.output_validator
+def grounded(ctx: RunContext[AgentDeps], draft: DraftAnswer) -> DraftAnswer:
+    try:
+        validate(draft, ctx.deps.ledger, ctx.deps.searches)
+    except GroundingError as error:
+        raise ModelRetry(str(error)) from error
+    return draft
+
+
+async def answer(
+    engine: AsyncEngine,
+    openai: AsyncOpenAI,
+    question: str,
+    history: Sequence[ModelMessage] | None = None,
+    usage: RunUsage | None = None,
+) -> GroundedAnswer:
+    """Answer from the filings, or raise AnswerFailed. Pass usage to measure failed runs too."""
+    # Built per call so a ledger can never carry over between runs.
+    deps = AgentDeps(engine, openai)
+    model = OpenAIChatModel(settings.OPENAI_CHAT_MODEL, provider=OpenAIProvider(openai_client=openai))
+    try:
+        result = await agent.run(
+            question,
+            deps=deps,
+            model=model,
+            message_history=history,
+            usage_limits=LIMITS,
+            usage=usage,
+        )
+        return validate(result.output, deps.ledger, deps.searches)
+    except UsageLimitExceeded as error:
+        raise AnswerFailed("limit") from error
+    except ModelAPIError as error:
+        raise AnswerFailed("upstream") from error
+    except (UnexpectedModelBehavior, GroundingError) as error:
+        raise AnswerFailed("grounding") from error
