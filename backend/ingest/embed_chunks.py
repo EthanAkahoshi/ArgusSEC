@@ -19,7 +19,8 @@ from app.config import settings
 from app.database.models import DocumentChunk, SourceDocument
 
 CHUNKS_DIR = Path(__file__).resolve().parents[2] / "data" / "chunks"
-BATCH_SIZE = 100
+# 50 chunks x 512 tokens max stays under a new account's 40,000 tokens-per-minute limit per request.
+BATCH_SIZE = 50
 USD_PER_MILLION_TOKENS = 0.02  # text-embedding-3-small
 
 Chunk = dict[str, Any]
@@ -145,7 +146,8 @@ def main() -> None:
     if args.dry_run:
         return
 
-    client = OpenAI(api_key=settings.OPENAI_API_KEY.get_secret_value())
+    # The SDK backs off on 429 rate limits (honouring retry-after); the full run hits the per-minute cap.
+    client = OpenAI(api_key=settings.OPENAI_API_KEY.get_secret_value(), max_retries=20)
     # psycopg 3 driver, same as Alembic; the default postgresql:// would look for psycopg2.
     engine = create_engine(settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1))
     with engine.connect() as connection:

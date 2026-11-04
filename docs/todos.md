@@ -35,12 +35,12 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 ## 4. Ingestion (`backend/ingest/`)
 
-- [ ] Parse 10-K HTML into Markdown; keep page and section markers for citations
-- [ ] Chunk with section and page metadata (ticker, year, filing date, accession number, source offsets)
-- [ ] Embed with OpenAI in batches
-- [ ] Write documents and chunks to Supabase; make reruns idempotent (key on accession number)
-- [ ] Unit tests for parsing and chunking
-- [ ] Run on all 25 filings and sanity-check the chunk counts and a few rows
+- [x] Parse 10-K HTML into Markdown; keep page and section markers for citations
+- [x] Chunk with section and page metadata (ticker, year, filing date, accession number, source offsets)
+- [x] Embed with OpenAI in batches
+- [x] Write documents and chunks to Supabase; make reruns idempotent (key on accession number)
+- [x] Unit tests for parsing and chunking
+- [x] Run on all 25 filings and sanity-check the chunk counts and a few rows
 
 ## 5. Retrieval (`app/retrieval/`)
 

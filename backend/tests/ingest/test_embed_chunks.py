@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.config import settings
 from app.database.models import DocumentChunk
 from ingest.embed_chunks import (
+    BATCH_SIZE,
     chunk_row,
     embed,
     load_filings,
@@ -108,12 +109,12 @@ class FakeEmbeddings:
 
 def test_embed_keeps_input_order_across_batches():
     client = SimpleNamespace(embeddings=FakeEmbeddings())
-    texts = [str(i) for i in range(250)]
+    texts = [str(i) for i in range(2 * BATCH_SIZE + 7)]
 
     vectors = embed(client, texts)
 
-    assert [len(batch) for batch in client.embeddings.batches] == [100, 100, 50]
-    assert [vector[0] for vector in vectors] == [float(i) for i in range(250)]
+    assert [len(batch) for batch in client.embeddings.batches] == [BATCH_SIZE, BATCH_SIZE, 7]
+    assert [vector[0] for vector in vectors] == [float(i) for i in range(len(texts))]
 
 
 def test_embed_rejects_wrong_dimensions():
