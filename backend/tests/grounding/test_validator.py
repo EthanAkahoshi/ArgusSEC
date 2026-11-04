@@ -1,0 +1,182 @@
+import uuid
+from datetime import date
+
+import pytest
+
+from app.assistant.outputs import Citation, DraftAnswer
+from app.grounding.validator import MAX_UNCITED_REFUSAL_CHARS, GroundingError, validate
+from app.retrieval.queries import SourcePassage
+
+TABLE = (
+    "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n"
+    "| - | - | - |\n"
+    "| North America | $14,877 | $24,967 |\n"
+    "| AWS | 24,631 | 39,834 |"
+)
+PROSE = "We rely on  third-party manufacturers\nto produce our products, and that’s a risk."
+ROW = "| North America | $14,877 | $24,967 |"
+
+
+def passage(content: str = TABLE, page: int | None = 27) -> SourcePassage:
+    return SourcePassage(
+        chunk_id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        chunk_index=1,
+        ticker="AMZN",
+        fiscal_year=2024,
+        form="10-K",
+        filing_date=date(2025, 2, 7),
+        section="Item 7.",
+        page=page,
+        source_url="https://www.sec.gov/x.htm",
+        content=content,
+    )
+
+
+def ledger_of(*passages: SourcePassage) -> dict[uuid.UUID, SourcePassage]:
+    return {item.chunk_id: item for item in passages}
+
+
+def draft_citing(source: SourcePassage, quote: str = ROW, answer: str = "Income rose [1].", **fields) -> DraftAnswer:
+    citation = Citation(number=1, chunk_id=source.chunk_id, quote=quote)
+    return DraftAnswer(answer=answer, citations=[citation], **fields)
+
+
+def problems(draft: DraftAnswer, ledger: dict, searches_run: int = 1) -> str:
+    with pytest.raises(GroundingError) as error:
+        validate(draft, ledger, searches_run)
+    return str(error.value)
+
+
+def test_valid_draft_takes_passages_from_the_ledger():
+    source = passage(page=None)
+    result = validate(draft_citing(source), ledger_of(source), 1)
+    assert result.answer == "Income rose [1]."
+    assert result.cited_passages == [source]
+
+
+def test_cited_passages_are_unique_in_first_cited_order():
+    first, second = passage(), passage()
+    citations = [
+        Citation(number=1, chunk_id=second.chunk_id, quote=ROW),
+        Citation(number=2, chunk_id=first.chunk_id, quote=ROW),
+        Citation(number=3, chunk_id=second.chunk_id, quote="| AWS | 24,631 | 39,834 |"),
+    ]
+    draft = DraftAnswer(answer="A [1] B [2] C [3] and A again [1].", citations=citations)
+    assert validate(draft, ledger_of(first, second), 1).cited_passages == [second, first]
+
+
+def test_chunk_that_was_not_retrieved_is_rejected():
+    assert "not retrieved" in problems(draft_citing(passage()), {})
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "| North America | $14,887 | $24,967 |",  # one changed digit
+        "North America ... $24,967 and more",  # spliced with an ellipsis
+        "Revenue grew strongly across the segment.",  # invented
+    ],
+)
+def test_quote_not_in_the_chunk_is_rejected(quote):
+    source = passage()
+    assert "does not appear" in problems(draft_citing(source, quote), ledger_of(source))
+
+
+def test_quote_from_a_different_retrieved_chunk_is_rejected():
+    cited, other = passage(PROSE), passage(TABLE)
+    assert "does not appear" in problems(draft_citing(cited, ROW), ledger_of(cited, other))
+
+
+def test_short_quote_is_rejected():
+    source = passage()
+    assert "too short" in problems(draft_citing(source, "$14,877"), ledger_of(source))
+
+
+@pytest.mark.parametrize(
+    ("content", "quote"),
+    [
+        (PROSE, "We rely on third-party manufacturers to produce our products"),
+        (PROSE, "and that's a risk."),  # straight apostrophe against the filing's curly one
+        ("Net sales — North America grew", "Net sales – North America grew"),
+        (TABLE, "|North America|$14,877|$24,967|"),
+        (TABLE, "| North America | $ 14,877 | $ 24,967 |"),
+    ],
+)
+def test_quote_formatting_differences_are_accepted(content, quote):
+    source = passage(content)
+    assert validate(draft_citing(source, quote), ledger_of(source), 1).cited_passages == [source]
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("No markers here.", "never used"),
+        ("Income rose [1] and fell [2].", "[2] has no citation"),
+        ("Income rose [1] and [1, 2].", "separately"),
+    ],
+)
+def test_markers_and_citations_must_match(answer, expected):
+    source = passage()
+    assert expected in problems(draft_citing(source, answer=answer), ledger_of(source))
+
+
+def test_duplicate_citation_number_is_rejected():
+    source = passage()
+    citation = Citation(number=1, chunk_id=source.chunk_id, quote=ROW)
+    draft = DraftAnswer(answer="Income rose [1].", citations=[citation, citation])
+    assert "used twice" in problems(draft, ledger_of(source))
+
+
+@pytest.mark.parametrize("answer", ["Income rose [1], then [1] again.", "Income rose [1][2]."])
+def test_repeated_and_adjacent_markers_are_accepted(answer):
+    source = passage()
+    citations = [Citation(number=1, chunk_id=source.chunk_id, quote=ROW)]
+    if "[2]" in answer:
+        citations.append(Citation(number=2, chunk_id=source.chunk_id, quote=ROW))
+    validate(DraftAnswer(answer=answer, citations=citations), ledger_of(source), 1)
+
+
+def test_uncited_answer_without_the_flag_is_rejected():
+    draft = DraftAnswer(answer="Apple sold a lot of phones.", citations=[])
+    assert "no citations" in problems(draft, {})
+
+
+def test_refusal_needs_a_search():
+    draft = DraftAnswer(answer="Not in the filings.", citations=[], insufficient_evidence=True)
+    assert "Search the filings" in problems(draft, {}, searches_run=0)
+
+
+def test_refusal_after_a_search_with_no_hits_is_accepted():
+    draft = DraftAnswer(answer="Not in the filings.", citations=[], insufficient_evidence=True)
+    assert validate(draft, {}, 1).cited_passages == []
+
+
+def test_long_uncited_refusal_is_rejected():
+    answer = "x" * (MAX_UNCITED_REFUSAL_CHARS + 1)
+    draft = DraftAnswer(answer=answer, citations=[], insufficient_evidence=True)
+    assert "must cite" in problems(draft, {})
+
+
+def test_flagged_answer_still_has_its_citations_checked():
+    source = passage()
+    draft = draft_citing(source, "Generative AI improved our margins.", insufficient_evidence=True)
+    assert "does not appear" in problems(draft, ledger_of(source))
+
+
+def test_flagged_answer_can_carry_evidence():
+    source = passage()
+    result = validate(draft_citing(source, insufficient_evidence=True), ledger_of(source), 1)
+    assert result.insufficient_evidence and result.cited_passages == [source]
+
+
+def test_empty_answer_is_rejected():
+    assert "empty" in problems(DraftAnswer(answer="  ", citations=[]), {})
+
+
+def test_every_problem_is_reported_at_once():
+    source = passage()
+    draft = draft_citing(source, "$14,877", answer="Income rose [1] and fell [2].")
+    with pytest.raises(GroundingError) as error:
+        validate(draft, ledger_of(source), 1)
+    assert len(error.value.problems) == 2

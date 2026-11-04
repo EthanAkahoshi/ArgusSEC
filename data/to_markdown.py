@@ -30,6 +30,7 @@ CLOSING = re.compile(r"\)|%|\)\s*%|%\s*\)")
 ZERO_DASH = re.compile(r"(\$?)\s*-\s*(%?)")
 AMOUNT = re.compile(r"[$(—]*[\d,.]+\)?%?")
 YEAR = re.compile(r"(19|20)\d\d")
+DATE = re.compile(r".*,\s+(19|20)\d\d")
 # "Item 1A. Risk Factors" alone on a line; prose ("Item 7 of Part II") and MSFT's running
 # "Item 1" page headers have no period after the number, so they don't match.
 ITEM_TITLE = re.compile(r"item\s+(\d{1,2}[a-c]?)\.\s+\S.{0,200}", re.IGNORECASE)
@@ -93,6 +94,20 @@ def tidy_cell(cell: str) -> str:
     return ZERO_DASH.sub(r"\1—\2", cell) if ZERO_DASH.fullmatch(cell) else cell
 
 
+def is_header_row(first: list[str], second: list[str]) -> bool:
+    values = second[1:]
+    if any(AMOUNT.fullmatch(cell) and not YEAR.fullmatch(cell) for cell in values):
+        return False
+    # A date only counts under a blank label: AAPL's "| | September 25, 2021 |" is a header, but a
+    # signature table's "| Sundar Pichai | CEO | February 1, 2022 |" is data.
+    dated = not second[0] and any(DATE.fullmatch(cell) for cell in values)
+    return not any(first[1:]) or dated or any(YEAR.fullmatch(cell) for cell in values)
+
+
+def fold(top: str, below: str) -> str:
+    return top if top == below else f"{top} {below}".strip()
+
+
 def clean_table(lines: list[str]) -> list[str]:
     rows = [
         [html.unescape(cell.strip()).replace("|", "\\|") for cell in line.strip()[1:-1].split("|")]
@@ -113,13 +128,13 @@ def clean_table(lines: list[str]) -> list[str]:
     rows = [row for row in rows if any(row)]
     if not rows:
         return []
-    # MSFT puts "(In millions)" alone above the real header row; as the Markdown header it leaves
-    # every column unlabelled once chunked. Fold it into the row below, unless that row is data
-    # (a table continued from the previous page), which must not become the header.
-    if len(rows) > 1 and len(rows[0]) > 1 and not any(rows[0][1:]) and not any(
-        AMOUNT.fullmatch(cell) and not YEAR.fullmatch(cell) for cell in rows[1][1:]
-    ):
-        rows = [[f"{rows[0][0]} {rows[1][0]}".strip(), *rows[1][1:]], *rows[2:]]
+    # Only the first row becomes the Markdown header, so a split header loses its labels once
+    # chunked: MSFT's "(In millions)" sits alone above the real header, and "Year Ended December
+    # 31," sits above a row of years. Fold the second row in, unless it is data (a table continued
+    # from the previous page, or a debt table whose years are maturities).
+    # shortcut: three-row headers (11 GOOGL/NVDA hedging tables) keep years in a data row; extend if those matter.
+    if len(rows) > 1 and len(rows[0]) > 1 and is_header_row(rows[0], rows[1]):
+        rows = [[fold(top, below) for top, below in zip(rows[0], rows[1])], *rows[2:]]
     # AMZN lays out each section title as a one-row "| Item 1A. | Risk Factors |" table;
     # its table of contents has a third page-number column and several rows, so it stays a table.
     if len(rows) == 1 and len(rows[0]) == 2 and (heading := item_heading(" ".join(rows[0]))):
@@ -184,6 +199,34 @@ def _self_check() -> None:
         "| Gross margin: |       |       |",
         "|---------------|-------|-------|",
         "| Products      | 35.3% | 31.5% |",
+        "",
+        "|        | Year Ended December 31, | Year Ended December 31, |",
+        "|--------|-------------------------|-------------------------|",
+        "|        | 2023                    | 2024                    |",
+        "| Income | $14,877                 | $24,967                 |",
+        "",
+        "|        | Year Ended | Year Ended |          |",
+        "|--------|------------|------------|----------|",
+        "|        | 2023       | 2024       | % Change |",
+        "| Income | 10         | 12         | 20%      |",
+        "",
+        "| (In millions) | (In millions) | (In millions) |",
+        "|---------------|---------------|---------------|",
+        "| June 30,      | 2021          | 2020          |",
+        "| Revenue       | 10            | 9             |",
+        "",
+        "|            | Maturity | Rate  | 2024  |",
+        "|------------|----------|-------|-------|",
+        "| 2012 Notes | 2022     | 2.50% | 1,250 |",
+        "",
+        "|        | Years ended          | Years ended          |",
+        "|--------|----------------------|----------------------|",
+        "|        | September 25,   2021 | September 26,   2020 |",
+        "| Income | 10                   | 9                    |",
+        "",
+        "| Signature | Title | Date             |",
+        "|-----------|-------|------------------|",
+        "| /s/ Pat   | CEO   | February 1, 2022 |",
     ])
     expected = "\n".join([
         "See Item 7 & [SEC](https://sec.gov). Item 6. [Reserved]",
@@ -217,6 +260,30 @@ def _self_check() -> None:
         "| Gross margin: |  |  |",
         "|---|---|---|",
         "| Products | 35.3% | 31.5% |",
+        "",
+        "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |",
+        "|---|---|---|",
+        "| Income | $14,877 | $24,967 |",
+        "",
+        "|  | Year Ended 2023 | Year Ended 2024 | % Change |",
+        "|---|---|---|---|",
+        "| Income | 10 | 12 | 20% |",
+        "",
+        "| (In millions) June 30, | (In millions) 2021 | (In millions) 2020 |",
+        "|---|---|---|",
+        "| Revenue | 10 | 9 |",
+        "",
+        "|  | Maturity | Rate | 2024 |",
+        "|---|---|---|---|",
+        "| 2012 Notes | 2022 | 2.50% | 1,250 |",
+        "",
+        "|  | Years ended September 25,   2021 | Years ended September 26,   2020 |",
+        "|---|---|---|",
+        "| Income | 10 | 9 |",
+        "",
+        "| Signature | Title | Date |",
+        "|---|---|---|",
+        "| /s/ Pat | CEO | February 1, 2022 |",
     ]) + "\n"
     assert clean_markdown(raw) == expected, clean_markdown(raw)
     print("self-check passed")

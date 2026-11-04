@@ -66,14 +66,31 @@ def chunk_filings() -> dict:
     import tiktoken  # heavy; not needed for --self-check
     from docling.datamodel.base_models import InputFormat
     from docling.document_converter import DocumentConverter
+    from docling_core.transforms.chunker.hierarchical_chunker import (
+        ChunkingDocSerializer,
+        ChunkingSerializerProvider,
+    )
     from docling_core.transforms.chunker.hybrid_chunker import HybridChunker
     from docling_core.transforms.chunker.tokenizer.openai import OpenAITokenizer
+    from docling_core.transforms.serializer.markdown import MarkdownParams, MarkdownTableSerializer
+
+    class MarkdownTables(ChunkingSerializerProvider):
+        # The default "row, column = value" triplets drop the header, so a chunk that starts
+        # mid-table can't say which year a figure belongs to. Markdown rows repeat the header.
+        def get_serializer(self, doc):
+            return ChunkingDocSerializer(
+                doc=doc,
+                table_serializer=MarkdownTableSerializer(),
+                params=MarkdownParams(compact_tables=True),
+            )
 
     encoding = tiktoken.get_encoding(ENCODING)
     tokenizer = OpenAITokenizer(tokenizer=encoding, max_tokens=MAX_TOKENS)
     # HybridChunker runs the hierarchical chunker, then splits oversized chunks and merges small
     # neighbours under the same heading.
-    chunker = HybridChunker(tokenizer=tokenizer, merge_peers=True)
+    chunker = HybridChunker(
+        tokenizer=tokenizer, merge_peers=True, serializer_provider=MarkdownTables()
+    )
     converter = DocumentConverter(allowed_formats=[InputFormat.MD])
 
     source = json.loads((INPUT_DIR / "manifest.json").read_text(encoding="utf-8"))
