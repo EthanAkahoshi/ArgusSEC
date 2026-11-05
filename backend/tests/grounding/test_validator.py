@@ -38,7 +38,7 @@ def ledger_of(*passages: SourcePassage) -> dict[uuid.UUID, SourcePassage]:
 
 
 def draft_citing(source: SourcePassage, quote: str = ROW, answer: str = "Income rose [1].", **fields) -> DraftAnswer:
-    citation = Citation(number=1, chunk_id=source.chunk_id, quote=quote)
+    citation = Citation(number=1, chunk_id=str(source.chunk_id), quote=quote)
     return DraftAnswer(answer=answer, citations=[citation], **fields)
 
 
@@ -58,9 +58,9 @@ def test_valid_draft_takes_passages_from_the_ledger():
 def test_cited_passages_are_unique_in_first_cited_order():
     first, second = passage(), passage()
     citations = [
-        Citation(number=1, chunk_id=second.chunk_id, quote=ROW),
-        Citation(number=2, chunk_id=first.chunk_id, quote=ROW),
-        Citation(number=3, chunk_id=second.chunk_id, quote="| AWS | 24,631 | 39,834 |"),
+        Citation(number=1, chunk_id=str(second.chunk_id), quote=ROW),
+        Citation(number=2, chunk_id=str(first.chunk_id), quote=ROW),
+        Citation(number=3, chunk_id=str(second.chunk_id), quote="| AWS | 24,631 | 39,834 |"),
     ]
     draft = DraftAnswer(answer="A [1] B [2] C [3] and A again [1].", citations=citations)
     assert validate(draft, ledger_of(first, second), 1).cited_passages == [second, first]
@@ -111,7 +111,7 @@ def test_quote_formatting_differences_are_accepted(content, quote):
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        ("No markers here.", "never used"),
+        ("No markers here.", "no citations"),
         ("Income rose [1] and fell [2].", "[2] has no citation"),
         ("Income rose [1] and [1, 2].", "separately"),
     ],
@@ -123,7 +123,7 @@ def test_markers_and_citations_must_match(answer, expected):
 
 def test_duplicate_citation_number_is_rejected():
     source = passage()
-    citation = Citation(number=1, chunk_id=source.chunk_id, quote=ROW)
+    citation = Citation(number=1, chunk_id=str(source.chunk_id), quote=ROW)
     draft = DraftAnswer(answer="Income rose [1].", citations=[citation, citation])
     assert "used twice" in problems(draft, ledger_of(source))
 
@@ -131,9 +131,9 @@ def test_duplicate_citation_number_is_rejected():
 @pytest.mark.parametrize("answer", ["Income rose [1], then [1] again.", "Income rose [1][2]."])
 def test_repeated_and_adjacent_markers_are_accepted(answer):
     source = passage()
-    citations = [Citation(number=1, chunk_id=source.chunk_id, quote=ROW)]
+    citations = [Citation(number=1, chunk_id=str(source.chunk_id), quote=ROW)]
     if "[2]" in answer:
-        citations.append(Citation(number=2, chunk_id=source.chunk_id, quote=ROW))
+        citations.append(Citation(number=2, chunk_id=str(source.chunk_id), quote=ROW))
     validate(DraftAnswer(answer=answer, citations=citations), ledger_of(source), 1)
 
 
@@ -180,3 +180,72 @@ def test_every_problem_is_reported_at_once():
     with pytest.raises(GroundingError) as error:
         validate(draft, ledger_of(source), 1)
     assert len(error.value.problems) == 2
+
+
+def test_citation_without_a_marker_is_dropped():
+    source = passage()
+    unused = Citation(number=2, chunk_id=str(uuid.uuid4()), quote="never checked at all")
+    cited = Citation(number=1, chunk_id=str(source.chunk_id), quote=ROW)
+    draft = DraftAnswer(answer="Income rose [1].", citations=[cited, unused])
+    assert [c.number for c in validate(draft, ledger_of(source), 1).citations] == [1]
+
+
+def test_refusal_with_only_unused_citations_is_accepted():
+    unused = Citation(number=1, chunk_id=str(uuid.uuid4()), quote="never checked at all")
+    draft = DraftAnswer(answer="Not in the filings.", citations=[unused], insufficient_evidence=True)
+    assert validate(draft, {}, 1).citations == []
+
+
+def test_short_chunk_id_expands_to_the_full_id():
+    source = passage()
+    draft = draft_citing(source)
+    draft.citations[0].chunk_id = str(source.chunk_id)[:8]
+    assert validate(draft, ledger_of(source), 1).citations[0].chunk_id == str(source.chunk_id)
+
+
+def test_too_short_chunk_id_is_rejected():
+    source = passage()
+    draft = draft_citing(source)
+    draft.citations[0].chunk_id = str(source.chunk_id)[:4]
+    assert "not retrieved" in problems(draft, ledger_of(source))
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "North America $14,877 $24,967",  # pipes dropped
+        "| North America | $14,877 | $24,967",  # trailing pipe dropped
+        "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n| - | - | - |\n" + ROW,
+        "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n| AWS | 24,631 | 39,834 |",
+    ],
+)
+def test_table_layout_differences_are_accepted(quote):
+    source = passage()
+    validate(draft_citing(source, quote), ledger_of(source), 1)
+
+
+def test_bullet_differences_are_accepted():
+    source = passage("Risks include:\n- business licensing or certification requirements;")
+    quote = "\u2022 business licensing or certification requirements;"
+    validate(draft_citing(source, quote), ledger_of(source), 1)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n| AWS | 24,631 | 39,835 |",
+        "|  | Year Ended December 31, 2022 | Year Ended December 31, 2024 |\n" + ROW,
+        "North America $14,877 $24,968",
+        "International income $14,877 $24,967",
+    ],
+)
+def test_changed_figures_and_words_still_fail(quote):
+    source = passage()
+    assert "does not appear" in problems(draft_citing(source, quote), ledger_of(source))
+
+
+def test_added_dollar_sign_is_accepted_but_a_changed_figure_is_not():
+    source = passage("| Google Cloud | 13,059 | 19,206 |")
+    validate(draft_citing(source, "| Google Cloud | $13,059 | $19,206 |"), ledger_of(source), 1)
+    bad = draft_citing(source, "| Google Cloud | $13,059 | $19,207 |")
+    assert "does not appear" in problems(bad, ledger_of(source))

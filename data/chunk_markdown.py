@@ -27,6 +27,23 @@ ENCODING = "cl100k_base"  # text-embedding-3-small's tokenizer
 
 # A page footer is a bare page number, or AAPL's "Apple Inc. | 2024 Form 10-K | 12".
 FOOTER = re.compile(r"(?:.*Form 10-K \| )?(\d{1,3})")
+# Running page headers. Bare only: "Item 7" alone is furniture, "Item 7. MD&A" is a heading.
+PAGE_HEADER = re.compile(
+    r"Table of Contents|PART (?:I{1,3}|IV)|Item \d{1,2}[A-C]?|\(Continued\)|\\_"
+    r"|NVIDIA CORPORATION AND SUBSIDIARIES|NOTES TO THE CONSOLIDATED FINANCIAL STATEMENTS",
+    re.IGNORECASE,
+)
+
+
+def without_page_furniture(text: str) -> str:
+    """Page breaks land mid-sentence, so "our stock\\n13\\nTable of Contents\\nprice to decline" can't
+    be quoted verbatim, and it reads badly as a source passage. Runs after page numbers are mapped."""
+    lines = [line for line in text.splitlines() if not is_furniture(line.strip())]
+    return "\n".join(lines).strip()
+
+
+def is_furniture(line: str) -> bool:
+    return bool(FOOTER.fullmatch(line) or PAGE_HEADER.fullmatch(line))
 
 
 def page_numbers(texts: list[str]) -> list[int | None]:
@@ -59,6 +76,11 @@ def _self_check() -> None:
     texts = ["Cover", "Intro", "2", "Body", "Apple Inc. | 2024 Form 10-K | 3", "See note 7", "1", "End"]
     assert page_numbers(texts) == [2, 2, 2, 3, 3, 4, 4, 4], page_numbers(texts)
     assert page_numbers(["a", "b"]) == [None, None]
+    broken = "could cause our stock\n13\nTable of Contents\nprice to decline.\nPART II\nItem 8\n| 13 | 14 |"
+    assert without_page_furniture(broken) == "could cause our stock\nprice to decline.\n| 13 | 14 |"
+    kept = "Item 8. Financial Statements\nSee Item 7 of Part II."
+    assert without_page_furniture(kept) == kept
+    assert without_page_furniture("13\nTable of Contents") == ""
     print("self-check passed")
 
 
@@ -109,14 +131,17 @@ def chunk_filings() -> dict:
         page_of = {item.self_ref: page for item, page in zip(items, pages)}
 
         rows = []
-        for index, chunk in enumerate(chunker.chunk(document)):
-            embed_text = chunker.contextualize(chunk)
+        for chunk in chunker.chunk(document):
+            content = without_page_furniture(chunk.text)
+            if not content:
+                continue
+            embed_text = without_page_furniture(chunker.contextualize(chunk))
             rows.append({
                 "accession_number": filing["accession_number"],
-                "chunk_index": index,
+                "chunk_index": len(rows),
                 "section": chunk.meta.headings[-1] if chunk.meta.headings else None,
                 "page": page_of.get(chunk.meta.doc_items[0].self_ref),
-                "content": chunk.text,
+                "content": content,
                 "embed_text": embed_text,
                 "token_count": len(encoding.encode(embed_text)),
             })

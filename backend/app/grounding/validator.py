@@ -11,8 +11,13 @@ GROUPED_MARKER = re.compile(r"\[\d+\s*[,;-]\s*\d+[^\]]*\]")
 MIN_QUOTE_CHARS = 15
 # Stops the insufficient_evidence flag being used to skip citing a full answer.
 MAX_UNCITED_REFUSAL_CHARS = 600
-# Filings use straight quotes and hyphens or em dashes; models often rewrite them.
-PUNCTUATION = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
+# Tools show the first 8 characters of a chunk id, because models mistype full UUIDs.
+MIN_ID_CHARS = 8
+# Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
+# which also removes "| - | - |" separator rows. Letters and digits are never touched.
+LAYOUT = str.maketrans(
+    {"‘": "'", "’": "'", "“": '"', "”": '"'} | dict.fromkeys("|•·-–—$")
+)
 
 
 class GroundingError(Exception):
@@ -22,30 +27,50 @@ class GroundingError(Exception):
 
 
 def normalized(text: str) -> str:
-    # Whitespace is dropped, not collapsed, so "$ 63,946" matches "$63,946" and table padding
-    # can't fail a match. Digits are untouched: a changed figure must never pass.
-    return "".join(text.translate(PUNCTUATION).split())
+    # Whitespace is dropped, not collapsed, so "$ 63,946" matches "$63,946". A changed word or
+    # figure still fails. shortcut: adjacent cells join up, so "1 | 234" would match "1234";
+    # add cell boundaries if a quote is ever seen abusing that.
+    return "".join(text.translate(LAYOUT).split())
+
+
+def find_passage(
+    ledger: dict[uuid.UUID, SourcePassage], reference: str
+) -> SourcePassage | None:
+    if len(reference) < MIN_ID_CHARS:
+        return None
+    reference = reference.lower()
+    return next((p for chunk_id, p in ledger.items() if str(chunk_id).startswith(reference)), None)
+
+
+def quote_in_passage(quote: str, passage: SourcePassage) -> bool:
+    # Line by line, so a table header followed by the one row it labels is a valid quote even
+    # though other rows sit between them.
+    content = normalized(passage.content)
+    lines = [line for line in map(normalized, quote.splitlines()) if line]
+    return bool(lines) and all(line in content for line in lines)
 
 
 def citation_problems(citation: Citation, ledger: dict[uuid.UUID, SourcePassage]) -> list[str]:
     label = f"Citation [{citation.number}]"
-    passage = ledger.get(citation.chunk_id)
+    passage = find_passage(ledger, citation.chunk_id)
     if passage is None:
         return [f"{label} cites chunk {citation.chunk_id}, which was not retrieved in this run."]
-    quote = normalized(citation.quote)
-    if len(quote) < MIN_QUOTE_CHARS:
+    if len(normalized(citation.quote)) < MIN_QUOTE_CHARS:
         return [f"{label}: quote is too short; copy a full sentence or table row."]
-    if quote not in normalized(passage.content):
-        return [f"{label}: quote does not appear in chunk {citation.chunk_id}; copy it verbatim."]
+    if not quote_in_passage(citation.quote, passage):
+        where = f'quote "{citation.quote[:200]}" does not appear in chunk {citation.chunk_id}'
+        return [f"{label}: {where}. Copy one sentence or one table row exactly as shown."]
     return []
+
+
+def used_markers(answer: str) -> set[int]:
+    return {int(number) for number in MARKER.findall(answer)}
 
 
 def marker_problems(draft: DraftAnswer) -> list[str]:
     numbers = [citation.number for citation in draft.citations]
-    markers = {int(number) for number in MARKER.findall(draft.answer)}
     problems = [f"Citation number {n} is used twice." for n in sorted(set(numbers)) if numbers.count(n) > 1]
-    problems += [f"Marker [{n}] has no citation." for n in sorted(markers - set(numbers))]
-    problems += [f"Citation [{n}] is never used in the answer." for n in sorted(set(numbers) - markers)]
+    problems += [f"Marker [{n}] has no citation." for n in sorted(used_markers(draft.answer) - set(numbers))]
     if GROUPED_MARKER.search(draft.answer):
         problems.append('Write each marker separately, like "[1][2]", not "[1, 2]".')
     return problems
@@ -69,15 +94,27 @@ def validate(
     draft: DraftAnswer, ledger: dict[uuid.UUID, SourcePassage], searches_run: int
 ) -> GroundedAnswer:
     """Return the grounded answer, or raise with every problem so one retry can fix them all."""
+    # A citation with no marker supports nothing the reader sees, so it's dropped, not an error.
+    markers = used_markers(draft.answer)
+    kept = [citation for citation in draft.citations if citation.number in markers]
+    draft = draft.model_copy(update={"citations": kept})
+
     problems = [] if draft.answer.strip() else ["The answer is empty."]
     problems += evidence_problems(draft, searches_run)
     problems += marker_problems(draft)
-    for citation in draft.citations:
+    for citation in kept:
         problems += citation_problems(citation, ledger)
     if problems:
         raise GroundingError(problems)
 
-    cited_ids = dict.fromkeys(citation.chunk_id for citation in draft.citations)
+    passages = [find_passage(ledger, citation.chunk_id) for citation in kept]
+    citations = [
+        citation.model_copy(update={"chunk_id": str(passage.chunk_id)})
+        for citation, passage in zip(kept, passages, strict=True)
+    ]
     return GroundedAnswer(
-        **draft.model_dump(), cited_passages=[ledger[chunk_id] for chunk_id in cited_ids]
+        answer=draft.answer,
+        citations=citations,
+        insufficient_evidence=draft.insufficient_evidence,
+        cited_passages=list({passage.chunk_id: passage for passage in passages}.values()),
     )

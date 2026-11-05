@@ -61,7 +61,7 @@ def retry_reasons(messages: list[ModelMessage]) -> list[str]:
 def report(result: GroundedAnswer) -> None:
     print(f"insufficient_evidence: {result.insufficient_evidence}")
     print(f"\n{result.answer}\n")
-    by_id = {passage.chunk_id: passage for passage in result.cited_passages}
+    by_id = {str(passage.chunk_id): passage for passage in result.cited_passages}
     for citation in result.citations:
         passage = by_id[citation.chunk_id]
         where = f"{passage.ticker} FY{passage.fiscal_year} {passage.location}"
@@ -84,7 +84,7 @@ async def run_question(
             cause = failure.__cause__
             print(f"FAILED ({failure.reason}): {failure}\n  cause: {str(cause)[:400]}")
     for reason in retry_reasons(messages):
-        print(f"  retry: {reason[:400]}")
+        print(f"  retry: {reason[:1500]}")
     print(
         f"  usage: {usage.requests} requests, {usage.tool_calls} tool calls, "
         f"{usage.input_tokens:,} in, {usage.output_tokens:,} out"

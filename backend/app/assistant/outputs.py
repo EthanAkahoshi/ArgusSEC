@@ -1,5 +1,3 @@
-import uuid
-
 from pydantic import BaseModel
 
 from app.retrieval.queries import SourcePassage
@@ -7,7 +5,8 @@ from app.retrieval.queries import SourcePassage
 
 class Citation(BaseModel):
     number: int
-    chunk_id: uuid.UUID
+    # The id as tools show it (first 8 characters); the validator expands it to the full id.
+    chunk_id: str
     quote: str
 
 

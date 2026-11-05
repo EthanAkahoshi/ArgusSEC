@@ -20,7 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.assistant.deps import AgentDeps
 from app.assistant.outputs import DraftAnswer, GroundedAnswer
 from app.config import settings
-from app.grounding.validator import GroundingError, validate
+from app.grounding.validator import (
+    MIN_ID_CHARS,
+    GroundingError,
+    find_passage,
+    validate,
+)
 from app.retrieval import retriever
 from app.retrieval.queries import SourcePassage
 
@@ -66,7 +71,7 @@ def recorded(deps: AgentDeps, passages: list[SourcePassage]) -> str:
         return "No passages found."
     deps.ledger.update({passage.chunk_id: passage for passage in passages})
     return "\n\n".join(
-        f"chunk_id: {passage.chunk_id}\n"
+        f"chunk_id: {str(passage.chunk_id)[:MIN_ID_CHARS]}\n"
         f"{passage.ticker} FY{passage.fiscal_year} {passage.form}, filed {passage.filing_date}, "
         f"{passage.location}\n{passage.content}"
         for passage in passages
@@ -99,7 +104,7 @@ async def search_filings(
 
 
 @agent.tool
-async def read_chunk(ctx: RunContext[AgentDeps], chunk_id: uuid.UUID) -> str:
+async def read_chunk(ctx: RunContext[AgentDeps], chunk_id: str) -> str:
     """Read one passage by its chunk_id.
 
     Args:
@@ -111,7 +116,7 @@ async def read_chunk(ctx: RunContext[AgentDeps], chunk_id: uuid.UUID) -> str:
 @agent.tool
 async def read_surrounding_chunks(
     ctx: RunContext[AgentDeps],
-    chunk_id: uuid.UUID,
+    chunk_id: str,
     before: Annotated[int, Field(ge=0, le=3)] = 1,
     after: Annotated[int, Field(ge=0, le=3)] = 1,
 ) -> str:
@@ -125,10 +130,23 @@ async def read_surrounding_chunks(
     return await read(ctx.deps, chunk_id, before, after)
 
 
-async def read(deps: AgentDeps, chunk_id: uuid.UUID, before: int, after: int) -> str:
+def resolve_chunk_id(deps: AgentDeps, reference: str) -> uuid.UUID | None:
+    """A short id from this run, or a full id carried over from an earlier turn."""
+    if passage := find_passage(deps.ledger, reference):
+        return passage.chunk_id
+    try:
+        return uuid.UUID(reference)
+    except ValueError:
+        return None
+
+
+async def read(deps: AgentDeps, reference: str, before: int, after: int) -> str:
     if deps.reads >= MAX_READS:
         return OVER_BUDGET
     deps.reads += 1
+    chunk_id = resolve_chunk_id(deps, reference)
+    if chunk_id is None:
+        return recorded(deps, [])
     return recorded(deps, await retriever.neighbors(deps.engine, chunk_id, before, after))
 
 

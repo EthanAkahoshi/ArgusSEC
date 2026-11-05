@@ -110,7 +110,7 @@ def test_tool_output_keeps_content_unmodified_and_names_the_location(calls):
     run(script)
     [returned] = script.parts(ToolReturnPart)
     assert TABLE in returned.content
-    assert str(SOURCE.chunk_id) in returned.content
+    assert f"chunk_id: {str(SOURCE.chunk_id)[:8]}" in returned.content
     assert "AMZN FY2024 10-K, filed 2025-02-07, Item 7." in returned.content
 
 
@@ -209,3 +209,22 @@ def test_runs_share_no_ledger(calls):
     with pytest.raises(AnswerFailed):
         run(script)
     assert "not retrieved" in script.retries()[0]
+
+
+def test_short_ids_from_tool_output_work_end_to_end(calls):
+    short_id = str(SOURCE.chunk_id)[:8]
+    script = Script(
+        [search()],
+        [ToolCallPart("read_chunk", {"chunk_id": short_id})],
+        draft(short_id),
+    )
+    result = run(script)
+    assert result.citations[0].chunk_id == str(SOURCE.chunk_id)
+    assert calls[1] == ("neighbors", SOURCE.chunk_id, 0, 0)
+
+
+def test_malformed_chunk_id_reports_nothing_found(calls):
+    script = Script([ToolCallPart("read_chunk", {"chunk_id": "nonsense"})], [search()], REFUSAL)
+    run(script)
+    assert script.parts(ToolReturnPart)[0].content == "No passages found."
+    assert calls == [("search", None, None)]
