@@ -61,6 +61,11 @@ The corpus is 25 filings and 4,365 chunks, all re-embedded.
 - A pin's quote must appear in the stored chunk. Pins keep a copy of their labels, so they survive a re-ingest.
 - There's no delete button yet, though the API supports it. Chats can't be moved between projects.
 
+### Evidence pane
+
+- Following the [layout research](../reports/Claude%20and%20analyst%20UI%20layout.md): the source panel takes all width beyond the 680px answer, chips preview the quote on hover and focus, and Escape closes the panel and returns to the chip.
+- See [the pre-cloud checklist](pre-cloud-checklist.md) for what to test before deploying.
+
 ## Decisions made
 
 | Decision | Choice |
@@ -86,7 +91,7 @@ The corpus is 25 filings and 4,365 chunks, all re-embedded.
 
 ### Before the pilot
 
-- **Citation coverage:** sentences can carry figures with no `[n]` marker and still pass. The eval flagged 15 in the last run. The brief requires every claim to link to its source.
+- **Citation coverage:** sentences can carry figures with no `[n]` marker and still pass. The eval flagged 15 in the last run, and the UI now marks them with a dotted underline. The model still needs to cite them, because the brief requires every claim to link to its source.
 - **Occasional failures:** results vary between runs, and a simple question still failed once. Expect some "couldn't verify" messages until the rate is measured.
 - **Hand checks:** questions 3, 4, 6, 7, 9 and 10 haven't been hand-checked.
 - **Spend limit:** set an OpenAI spend limit. Eval and testing spend so far is about $3.87, not counting browser testing.
