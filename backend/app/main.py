@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.chat import router as chat_router
+from app.api.projects import router as projects_router
 from app.config import settings
 from app.database.engine import create_engine, create_openai_client
 from app.database.supabase import create_admin_client
@@ -28,6 +29,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(projects_router)
 app.include_router(chat_router)
 
 

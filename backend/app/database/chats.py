@@ -13,23 +13,26 @@ from app.database.models import ChatMessage, ChatThread, MessageCitation
 Row = dict[str, Any]
 
 
-async def list_threads(db: AsyncClient, user_id: uuid.UUID) -> list[Row]:
-    response = await (
-        db.table("chat_threads")
-        .select("id, title, updated_at")
-        .eq("user_id", str(user_id))
-        .order("updated_at", desc=True)
-        .execute()
-    )
+async def list_threads(
+    db: AsyncClient, user_id: uuid.UUID, project_id: uuid.UUID | None = None
+) -> list[Row]:
+    query = db.table("chat_threads").select("id, title, updated_at, project_id")
+    query = query.eq("user_id", str(user_id))
+    if project_id:
+        query = query.eq("project_id", str(project_id))
+    response = await query.order("updated_at", desc=True).execute()
     return response.data
 
 
-async def create_thread(db: AsyncClient, user_id: uuid.UUID, email: str) -> Row:
+async def create_thread(
+    db: AsyncClient, user_id: uuid.UUID, email: str, project_id: uuid.UUID | None = None
+) -> Row:
     # Nothing creates profiles on sign-up, so make sure the thread's FK target exists.
     await db.table("profiles").upsert({"id": str(user_id), "email": email}).execute()
-    response = await db.table("chat_threads").insert({"user_id": str(user_id)}).execute()
+    row = {"user_id": str(user_id), "project_id": str(project_id) if project_id else None}
+    response = await db.table("chat_threads").insert(row).execute()
     thread = response.data[0]
-    return {key: thread[key] for key in ("id", "title", "updated_at")}
+    return {key: thread[key] for key in ("id", "title", "updated_at", "project_id")}
 
 
 async def get_thread(db: AsyncClient, thread_id: uuid.UUID) -> Row | None:

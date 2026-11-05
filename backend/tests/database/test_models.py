@@ -12,7 +12,18 @@ def test_all_tables_registered() -> None:
         "message_citations",
         "source_documents",
         "document_chunks",
+        "projects",
+        "project_pins",
     }
+
+
+def test_deleting_a_project_keeps_threads_and_removes_pins() -> None:
+    dialect = postgresql.dialect()
+    threads = str(CreateTable(Base.metadata.tables["chat_threads"]).compile(dialect=dialect))
+    pins = str(CreateTable(Base.metadata.tables["project_pins"]).compile(dialect=dialect))
+
+    assert "FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE SET NULL" in threads
+    assert "FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE" in pins
 
 
 def test_document_chunks_compiles_for_postgres() -> None:

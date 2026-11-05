@@ -26,7 +26,7 @@ class FakeAuth:
 
 @pytest.fixture
 def use_auth(monkeypatch):
-    async def list_threads(db, user_id):
+    async def list_threads(db, user_id, project_id=None):
         return [{"user_id": str(user_id)}]
 
     monkeypatch.setattr(chats, "list_threads", list_threads)
