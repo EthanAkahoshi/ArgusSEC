@@ -10,9 +10,10 @@ Task checklists live in [todos.md](todos.md). This file records what changed, wh
 | ----- | ----- |
 | 0–5: setup, schema, ingestion, retrieval | Done |
 | 6: agent and grounding | Done. All 12 eval questions answered in one clean run |
-| 7: auth and chat API | Stage 1 works. Live statuses and follow-up questions are still open |
-| 8: frontend | Next, after the phase 7 work below |
-| 9–10: deploy and pilot | Not started |
+| 7: auth and chat API | Done, including live statuses. Follow-up questions are still open |
+| 8: frontend | Done: dark UI, citations, docked source panel, error states |
+| Projects (added) | Done: private projects with notes, chats and pinned passages. Migration applied |
+| 9–10: pilot readiness and deploy | Not started |
 
 ## What was updated
 
@@ -45,6 +46,21 @@ The corpus is 25 filings and 4,365 chunks, all re-embedded.
 - Windows: `python -m app.main` uses `SelectorEventLoop`, which psycopg's async mode needs.
 - A real question was run through the orchestrator and database, and the OpenAI streaming path was confirmed to work.
 
+### UI and live statuses
+
+- Dark theme only, with a steel blue accent and Geist. There's no light toggle yet.
+- `[n]` chips open a source panel docked beside the answer. It covers the answer only on narrow windows. There's no phone layout.
+- `chat/progress.py` turns agent events into `data-status` rows, saved with the message. Failures arrive as a `data-failure` part.
+- Stop cancels the run and saves nothing. Each failure type has its own notice, with Try again where it helps.
+- The UI says "N sources", never "Verified": the validator proves a quote exists, not that it supports the claim.
+
+### Projects
+
+- Each project is private to its owner and holds notes, chats and pinned passages.
+- Notes and pins are never sent to the model and never cited.
+- A pin's quote must appear in the stored chunk. Pins keep a copy of their labels, so they survive a re-ingest.
+- There's no delete button yet, though the API supports it. Chats can't be moved between projects.
+
 ## Decisions made
 
 | Decision | Choice |
@@ -56,31 +72,13 @@ The corpus is 25 filings and 4,365 chunks, all re-embedded.
 | Follow-up questions | Include them, as the last stage |
 | Failed turn | Save nothing, including the question. It stays on screen with Try again |
 | Figure coverage checks | Report in the eval only, not enforced |
+| Source panel | Docked beside the answer, not an overlay |
+| Theme | Dark only for now |
+| Projects | Private to each analyst, with pinned passages |
 
 ## What's needed next
 
-Each stage ends with something you can run.
-
-### Stage 2: live status updates (phase 7)
-
-- New `backend/app/chat/progress.py` turns agent events into `data-status` parts. Each row has its own id, because parallel searches finish out of order.
-- Rows: `Searching Amazon filings, FY2023–FY2024`, `Reading surrounding passages`, `Writing the answer`, `Checking citations`, `Fixing a citation`.
-- Run the agent in a task, send a keepalive ping after 15s of silence, and cancel the run on disconnect.
-- Save statuses with the message, so reloaded threads show them.
-- New `StatusTimeline.tsx`: open during the run, collapsed once text arrives.
-- Stream order: `start`, `data-status`, `data-citations`, text, `finish`, `[DONE]`.
-
-### Stage 3: citations (phase 8)
-
-- Add the shadcn `sheet` and `collapsible` components.
-- Render `[n]` as clickable chips, opening a source panel with company, filing, date, page or section, quote, excerpt and SEC link.
-
-### Stage 4: errors and states (phase 8)
-
-- Show separate messages for each `AnswerFailed` reason, network or CORS failures, lost connections and HTTP errors.
-- Add Stop and Try again buttons, and a notice for `insufficient_evidence` answers.
-
-### Stage 5: follow-ups and docs (phases 7–8)
+### Follow-ups and docs
 
 - Load the last 3 turns from the database, with `[n]` markers stripped and earlier chunk ids kept.
 - Update `docs/architecture.md`: line 243, line 266 and Request Flow steps 9–10 still describe streaming before validation.
@@ -91,20 +89,21 @@ Each stage ends with something you can run.
 - **Citation coverage:** sentences can carry figures with no `[n]` marker and still pass. The eval flagged 15 in the last run. The brief requires every claim to link to its source.
 - **Occasional failures:** results vary between runs, and a simple question still failed once. Expect some "couldn't verify" messages until the rate is measured.
 - **Hand checks:** questions 3, 4, 6, 7, 9 and 10 haven't been hand-checked.
-- **Spend limit:** set an OpenAI spend limit. Eval and testing spend so far is about $3.05.
-- **Later:** save a regression list of the 10 questions with expected sources (§10).
+- **Spend limit:** set an OpenAI spend limit. Eval and testing spend so far is about $3.87, not counting browser testing.
+- **Eval rerun:** the 12-question eval hasn't been run since the Tesla instruction change.
+- **Later:** save a regression list of the 10 questions with expected sources (§9).
 
 ## Running it locally
 
 ```bash
 # backend/
-uv run uvicorn app.main:app --reload --reload-dir app
+uv run python -m app.main
 
 # frontend/
 pnpm dev
 ```
 
-Open `http://localhost:5173`, not `127.0.0.1`, which is a different CORS origin. Saving a file under `backend/app` restarts the server and kills a running answer.
+Open `http://localhost:5173`, not `127.0.0.1`, which is a different CORS origin. The backend does not auto-reload, so restart it after changing backend code. `uvicorn --reload` hung twice here and kept serving old code; if a route returns 404 unexpectedly, check `/openapi.json`.
 
 Checks and evals, from `backend/`:
 

@@ -63,8 +63,8 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 
 - [x] `auth/dependencies.py`: verify the bearer token against Supabase Auth and provide `get_current_user`
 - [x] Thread CRUD endpoints, scoped to the user (403 on other users' threads)
-- [ ] `POST /chat/stream` streams AI SDK-compatible parts with text deltas and citations
-- [ ] Persist messages and citations after the run succeeds
+- [x] `POST /chat/stream` streams AI SDK-compatible parts with text deltas and citations
+- [x] Persist messages and citations after the run succeeds
 
 ## 8. Frontend
 
@@ -72,19 +72,28 @@ Build order follows [architecture.md](architecture.md#implementation-sequence), 
 - [x] `src/lib/env.ts`, `supabase.ts`, `http.ts`, `api.ts`
 - [x] Email sign-in and sign-up pages, plus protected routes
 - [x] Thread list and chat page using AI SDK `useChat` pointed at FastAPI
-- [ ] Citation chips that open the source passage (company, filing, date, page, excerpt)
-- [ ] Empty, loading and error states (network/CORS errors shown separately from HTTP errors)
-- [ ] `pnpm tsc --noEmit` and `pnpm lint` pass
+- [x] Citation chips that open the source passage (company, filing, date, page, excerpt)
+- [x] Empty, loading and error states (network/CORS errors shown separately from HTTP errors)
+- [x] `pnpm tsc --noEmit` and `pnpm lint` pass
 
-## 9. Deploy (Railway)
+## 9. Pilot readiness
+
+Goal: 5 senior analysts can use it for a week and report ≥3 hours saved per analyst per week.
+
+- [ ] README "Running locally" section: copy-paste commands for backend + frontend + env vars
+- [ ] Seed or document how to ingest/update the corpus
+- [ ] Smoke-test all 10 example questions from the client brief
+- [ ] Confirm chat history persists across sessions
+- [ ] Confirm ~40-user scale assumptions (no hardcoded single-user shortcuts)
+- [ ] Basic structured logging on backend (`structlog`) for debugging failed turns
+- [ ] Review latency: streaming starts within a few seconds for typical queries
+- [ ] Re-enable "Confirm email"; restrict sign-up to Driftwood emails
+- [ ] Keep a regression list of the 10 questions with expected sources
+- [ ] Hand off to the 5-analyst pilot
+
+## 10. Deploy (Railway)
 
 - [ ] Backend service: uvicorn start command and env vars
 - [ ] Frontend service: static Vite build and `VITE_*` env vars
 - [ ] Set `ALLOWED_ORIGINS` to the frontend URL; add the frontend URL to the Supabase Auth redirect list
 - [ ] Production smoke test: sign up, ask a question, open a citation
-
-## 10. Pilot readiness
-
-- [ ] Re-enable "Confirm email"; restrict sign-up to Driftwood emails
-- [ ] Keep a regression list of the 10 questions with expected sources
-- [ ] Hand off to the 5-analyst pilot
