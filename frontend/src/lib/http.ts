@@ -37,5 +37,6 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     const detail = (payload as { detail?: unknown } | null)?.detail
     throw new ApiError(typeof detail === 'string' ? detail : `Request failed (${response.status})`, response.status)
   }
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

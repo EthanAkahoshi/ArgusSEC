@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from openai import AsyncOpenAI
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -32,16 +32,6 @@ async def owned_thread(db: AsyncClient, thread_id: uuid.UUID, user: CurrentUser)
     return thread
 
 
-@router.get("/threads")
-async def list_threads(user: User, db: Db) -> list[chats.Row]:
-    return await chats.list_threads(db, user.id)
-
-
-@router.post("/threads", status_code=201)
-async def create_thread(user: User, db: Db) -> chats.Row:
-    return await chats.create_thread(db, user.id, user.email)
-
-
 @router.get("/threads/{thread_id}/messages")
 async def list_messages(thread_id: uuid.UUID, user: User, db: Db) -> list[chats.Row]:
     await owned_thread(db, thread_id, user)
@@ -50,14 +40,19 @@ async def list_messages(thread_id: uuid.UUID, user: User, db: Db) -> list[chats.
 
 @router.post("/chat/stream")
 async def chat_stream(
-    body: ChatRequest, user: User, db: Db, engine: Engine, openai: OpenAIClient
+    request: Request,
+    body: ChatRequest,
+    user: User,
+    db: Db,
+    engine: Engine,
+    openai: OpenAIClient,
 ) -> StreamingResponse:
     thread = await owned_thread(db, body.threadId, user)
     question = body.messages[-1]
     if question.role != "user" or not message_text(question).strip():
         raise HTTPException(422, "The last message must be a non-empty user message")
     return StreamingResponse(
-        stream_turn(engine, openai, thread, question),
+        stream_turn(engine, openai, thread, question, request.is_disconnected),
         media_type="text/event-stream",
         headers=UI_MESSAGE_STREAM_HEADERS,
     )

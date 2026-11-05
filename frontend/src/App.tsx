@@ -10,7 +10,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
-        {['/', '/chat/:threadId'].map((path) => (
+        {['/', '/chat/:threadId', '/projects/:projectId'].map((path) => (
           <Route
             key={path}
             path={path}

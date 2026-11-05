@@ -35,7 +35,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>{isLogin ? 'Sign in' : 'Create an account'}</CardTitle>
-          <CardDescription>Document Copilot</CardDescription>
+          <CardDescription>Document Copilot · Driftwood Capital</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">

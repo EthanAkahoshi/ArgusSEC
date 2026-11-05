@@ -1,14 +1,17 @@
+import asyncio
 import json
 import uuid
 from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai.messages import FunctionToolCallEvent, ToolCallPart
 
 from app.assistant.agent import FAILURE_MESSAGES, AnswerFailed
 from app.assistant.outputs import Citation, GroundedAnswer
 from app.auth.dependencies import CurrentUser, get_current_user
 from app.chat import orchestrator
+from app.chat.messages import UIMessage
 from app.database import chats
 from app.database.engine import get_engine, get_openai
 from app.database.supabase import get_db
@@ -73,7 +76,7 @@ def grounded(answer="  Revenue was $10 [1].", insufficient_evidence=False) -> Gr
 
 
 def use_answer(monkeypatch, outcome):
-    async def fake_answer(engine, openai, question, usage=None):
+    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None):
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
@@ -149,8 +152,70 @@ def test_failed_answer_sends_one_error_and_saves_nothing(client, monkeypatch, re
 
     chunks = parse_stream(client.post("/chat/stream", json=stream_body()).text)
 
-    assert [c["type"] for c in chunks] == ["start", "error"]
-    assert chunks[1]["errorText"] == FAILURE_MESSAGES[reason]
+    assert [c["type"] for c in chunks] == ["start", "data-failure", "error"]
+    assert chunks[1]["data"] == {"reason": reason}
+    assert chunks[2]["errorText"] == FAILURE_MESSAGES[reason]
+    assert saved == []
+
+
+def test_statuses_stream_first_and_save_with_the_answer(client, monkeypatch):
+    use_thread(monkeypatch, ALICE.id)
+    saved = record_saves(monkeypatch)
+    call = FunctionToolCallEvent(
+        ToolCallPart("search_filings", {"query": "x", "ticker": "AAPL"}, "a"), args_valid=True
+    )
+
+    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None):
+        async def events():
+            yield call
+
+        await event_stream_handler(None, events())
+        return grounded()
+
+    monkeypatch.setattr(orchestrator, "answer", fake_answer)
+
+    chunks = parse_stream(client.post("/chat/stream", json=stream_body()).text)
+
+    assert [c["type"] for c in chunks[:4]] == [
+        "start",
+        "data-status",
+        "data-status",
+        "data-citations",
+    ]
+    assert chunks[1]["data"] == {"label": "Searching Apple filings", "state": "active"}
+    assert chunks[2]["data"] == {"label": "Searching Apple filings", "state": "done"}
+    assert saved[0][1]["parts"][1] == chunks[2]
+
+
+def test_disconnect_cancels_the_run_and_saves_nothing(monkeypatch):
+    monkeypatch.setattr(orchestrator, "DISCONNECT_POLL_SECONDS", 0.01)
+    saved = record_saves(monkeypatch)
+    cancelled = []
+
+    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None):
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    monkeypatch.setattr(orchestrator, "answer", fake_answer)
+
+    async def gone():
+        return True
+
+    async def run_turn():
+        question = UIMessage(id="m1", role="user", parts=[{"type": "text", "text": "Hi"}])
+        thread = {"id": str(THREAD_ID), "user_id": str(ALICE.id), "title": None}
+        turn = orchestrator.stream_turn(None, None, thread, question, gone)
+        chunks = [chunk async for chunk in turn]
+        await asyncio.sleep(0)
+        return chunks
+
+    chunks = asyncio.run(run_turn())
+
+    assert len(chunks) == 1
+    assert cancelled == [True]
     assert saved == []
 
 
@@ -210,7 +275,7 @@ def test_stream_rejects_non_question(client, monkeypatch, body):
 def test_create_thread_belongs_to_current_user(client, monkeypatch):
     calls = []
 
-    async def create_thread(db, user_id, email):
+    async def create_thread(db, user_id, email, project_id=None):
         calls.append((user_id, email))
         return {"id": str(THREAD_ID), "title": None, "updated_at": "2026-11-02T00:00:00+00:00"}
 

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
+import Composer from '@/components/chat/Composer'
+import EmptyState from '@/components/chat/EmptyState'
 import ThreadView from '@/components/chat/ThreadView'
-import { Button } from '@/components/ui/button'
-import { api, type Thread } from '@/lib/api'
-import { supabase } from '@/lib/supabase'
-import { cn } from '@/lib/utils'
+import ProjectView from '@/components/ProjectView'
+import Sidebar from '@/components/Sidebar'
+import { api, type Project, type Thread } from '@/lib/api'
 
 export default function ChatPage() {
-  const { threadId } = useParams()
+  const { threadId, projectId } = useParams()
   const navigate = useNavigate()
   const [threads, setThreads] = useState<Thread[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
+  const [projectsAvailable, setProjectsAvailable] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const loadThreads = useCallback(() => {
@@ -19,47 +22,67 @@ export default function ChatPage() {
 
   useEffect(loadThreads, [loadThreads])
 
-  async function newChat() {
+  useEffect(() => {
+    api.listProjects().then(setProjects, () => setProjectsAvailable(false))
+  }, [])
+
+  async function startChat(question: string, inProject?: string) {
     try {
-      const thread = await api.createThread()
+      const thread = await api.createThread(inProject)
       setThreads((current) => [thread, ...current])
-      navigate(`/chat/${thread.id}`)
+      setError(null)
+      navigate(`/chat/${thread.id}`, { state: { question } })
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
+  async function newProject() {
+    try {
+      const project = await api.createProject('Untitled project')
+      setProjects((current) => [project, ...current])
+      navigate(`/projects/${project.id}`)
+    } catch {
+      setProjectsAvailable(false)
+    }
+  }
+
+  function projectChanged(project: Project) {
+    setProjects((current) => current.map((item) => (item.id === project.id ? project : item)))
+  }
+
+  const threadProjectId = threads.find((thread) => thread.id === threadId)?.project_id
+  const threadProject = projects.find((project) => project.id === threadProjectId) ?? null
+
   return (
     <div className="flex h-svh">
-      <aside className="flex w-64 shrink-0 flex-col gap-2 border-r p-3">
-        <Button onClick={newChat}>New chat</Button>
+      <Sidebar threads={threads} projects={projects} projectsAvailable={projectsAvailable} onNewProject={newProject} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex min-h-14 items-center border-b px-6 text-[13px] text-muted-foreground">
+          10-K filings: Apple, Amazon, Alphabet, Microsoft, NVIDIA · FY2021–25
+        </header>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="m-0 px-6 pt-3 text-sm text-destructive">
             {error}
           </p>
         )}
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-          {threads.map((thread) => (
-            <NavLink
-              key={thread.id}
-              to={`/chat/${thread.id}`}
-              className={({ isActive }) =>
-                cn('truncate rounded-md px-2 py-1.5 text-sm hover:bg-muted', isActive && 'bg-muted font-medium')
-              }
-            >
-              {thread.title ?? 'New chat'}
-            </NavLink>
-          ))}
-        </nav>
-        <Button variant="outline" onClick={() => supabase.auth.signOut()}>
-          Sign out
-        </Button>
-      </aside>
-      <main className="flex min-w-0 flex-1 flex-col">
         {threadId ? (
-          <ThreadView key={threadId} threadId={threadId} onTurnFinished={loadThreads} />
+          <ThreadView key={threadId} threadId={threadId} onTurnFinished={loadThreads} project={threadProject} />
+        ) : projectId ? (
+          <ProjectView
+            key={projectId}
+            projectId={projectId}
+            threads={threads}
+            onChanged={projectChanged}
+            onAsk={(question) => startChat(question, projectId)}
+          />
         ) : (
-          <p className="m-auto text-sm text-muted-foreground">Start a new chat or pick one from the list.</p>
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <EmptyState onAsk={(question) => startChat(question)} />
+            </div>
+            <Composer onSend={(question) => startChat(question)} />
+          </>
         )}
       </main>
     </div>

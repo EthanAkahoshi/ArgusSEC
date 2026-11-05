@@ -1,77 +1,155 @@
 import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport, type UIMessage } from 'ai'
-import { type FormEvent, useEffect, useRef } from 'react'
+import { DefaultChatTransport } from 'ai'
+import { ArrowLeft } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
+import AssistantMessage from '@/components/chat/AssistantMessage'
+import Composer from '@/components/chat/Composer'
+import EmptyState from '@/components/chat/EmptyState'
+import Notice from '@/components/chat/Notice'
+import SourcePanel from '@/components/chat/SourcePanel'
+import StatusTimeline from '@/components/chat/StatusTimeline'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import type { Project } from '@/lib/api'
+import { citationData, type CopilotMessage, failureReason, messageText } from '@/lib/chat-types'
 import { env } from '@/lib/env'
+import { failureNotice } from '@/lib/failures'
 import { authHeaders } from '@/lib/http'
-import { cn } from '@/lib/utils'
 
-const transport = new DefaultChatTransport({
+const transport = new DefaultChatTransport<CopilotMessage>({
   api: `${env.API_BASE_URL}/chat/stream`,
   headers: authHeaders,
   prepareSendMessagesRequest: ({ id, messages }) => ({ body: { threadId: id, messages } }),
 })
 
-type Props = { threadId: string; initialMessages: UIMessage[]; onFinish: () => void }
+type Props = {
+  threadId: string
+  initialMessages: CopilotMessage[]
+  onFinish: () => void
+  project: Project | null
+  firstQuestion: string | null
+  onFirstQuestionSent: () => void
+}
 
-export default function Chat({ threadId, initialMessages, onFinish }: Props) {
-  const { messages, sendMessage, status, error } = useChat({
+type Selection = { messageId: string; number: number }
+
+export default function Chat({ threadId, initialMessages, onFinish, project, firstQuestion, onFirstQuestionSent }: Props) {
+  const { messages, sendMessage, regenerate, stop, status, error } = useChat<CopilotMessage>({
     id: threadId,
     messages: initialMessages,
     transport,
     onFinish,
   })
+  const [stopped, setStopped] = useState(false)
+  const [selection, setSelection] = useState<Selection | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const busy = status === 'submitted' || status === 'streaming'
+  const last = messages.at(-1)
 
-  useEffect(() => bottomRef.current?.scrollIntoView({ block: 'end' }), [messages])
+  // Braces matter: scrollIntoView can return a Promise, which React would treat as a cleanup function.
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' })
+  }, [messages])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const text = String(new FormData(form).get('message')).trim()
-    if (!text) return
-    sendMessage({ text })
-    form.reset()
+  const send = useCallback(
+    (text: string) => {
+      setStopped(false)
+      sendMessage({ text })
+    },
+    [sendMessage],
+  )
+
+  // A timer rather than a direct send, because StrictMode's trial cleanup below would abort it.
+  useEffect(() => {
+    if (!firstQuestion) return
+    const timer = setTimeout(() => {
+      send(firstQuestion)
+      onFirstQuestionSent()
+    })
+    return () => clearTimeout(timer)
+  }, [firstQuestion, send, onFirstQuestionSent])
+
+  // Leaving a thread mid-run cancels it, and the backend then saves nothing.
+  useEffect(() => () => void stop(), [stop])
+
+  function retry() {
+    setStopped(false)
+    regenerate()
   }
 
+  function handleStop() {
+    stop()
+    setStopped(true)
+  }
+
+  const selectedMessage = messages.find((message) => message.id === selection?.messageId)
+  const selectedCitations = selectedMessage ? (citationData(selectedMessage)?.citations ?? []) : []
+  const failure = status === 'error' && error ? failureNotice(error, failureReason(last)) : null
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-        {messages.length === 0 && (
-          <p className="m-auto text-sm text-muted-foreground">Ask a question about the filings.</p>
-        )}
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={cn(
-              'max-w-[80%] rounded-lg px-3 py-2 whitespace-pre-wrap',
-              message.role === 'user' ? 'self-end bg-primary text-primary-foreground' : 'self-start bg-muted',
-            )}
-          >
-            {message.parts.map((part, i) => (part.type === 'text' ? <span key={i}>{part.text}</span> : null))}
-          </div>
-        ))}
-        {busy && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {status === 'submitted' ? 'Thinking…' : 'Writing…'}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error.message}
-          </p>
-        )}
-        <div ref={bottomRef} />
+    <div className="relative flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {messages.length === 0 && !firstQuestion ? (
+            <EmptyState onAsk={send} />
+          ) : (
+            <div className="mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8">
+              {project && (
+                <Link
+                  to={`/projects/${project.id}`}
+                  className="inline-flex min-h-8 w-fit items-center gap-1 rounded-md text-sm text-muted-foreground hover:text-foreground"
+                >
+                  <ArrowLeft className="size-3.5" aria-hidden="true" />
+                  {project.name}
+                </Link>
+              )}
+              {messages.map((message) =>
+                message.role === 'user' ? (
+                  <div key={message.id} className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">
+                    {messageText(message)}
+                  </div>
+                ) : (
+                  <AssistantMessage
+                    key={message.id}
+                    message={message}
+                    running={busy && message === last}
+                    selected={selection?.messageId === message.id ? selection.number : null}
+                    onSelect={(number) => setSelection({ messageId: message.id, number })}
+                  />
+                ),
+              )}
+              {busy && last?.role === 'user' && <StatusTimeline rows={[]} running summary="" />}
+              {failure && (
+                <Notice tone={failure.tone} title={failure.title} body={failure.body}>
+                  <Button variant="outline" className="mt-2 h-11 w-fit px-3" onClick={retry}>
+                    Try again
+                  </Button>
+                </Notice>
+              )}
+              {stopped && !busy && (
+                <Notice tone="neutral" title="Stopped" body="Nothing was saved. Your question is still here if you want to run it again.">
+                  <Button variant="outline" className="mt-2 h-11 w-fit px-3" onClick={retry}>
+                    Try again
+                  </Button>
+                </Notice>
+              )}
+              <div ref={bottomRef} />
+            </div>
+          )}
+        </div>
+        <Composer onSend={send} busy={busy} onStop={handleStop} />
       </div>
-      <form onSubmit={handleSubmit} className="flex gap-2 border-t p-4">
-        <Input name="message" placeholder="Ask about the filings…" autoComplete="off" aria-label="Message" />
-        <Button type="submit" disabled={busy}>
-          Send
-        </Button>
-      </form>
+      {selection && selectedCitations.some((citation) => citation.number === selection.number) && (
+        <SourcePanel
+          citations={selectedCitations}
+          number={selection.number}
+          onSelect={(number) => setSelection({ ...selection, number })}
+          onClose={() => setSelection(null)}
+          threadId={threadId}
+          projectId={project?.id ?? null}
+        />
+      )}
     </div>
   )
 }

@@ -1,11 +1,36 @@
-import type { UIMessage } from 'ai'
-
+import type { CopilotMessage } from '@/lib/chat-types'
 import { request } from '@/lib/http'
 
-export type Thread = { id: string; title: string | null; updated_at: string }
+export type Thread = { id: string; title: string | null; updated_at: string; project_id: string | null }
+
+export type Project = { id: string; name: string; notes: string; created_at: string; updated_at: string }
+
+export type Pin = {
+  id: string
+  project_id: string
+  // Null once a re-ingest replaces the chunk; the quote and labels still display.
+  chunk_id: string | null
+  quote: string
+  thread_id: string | null
+  company: string
+  filing: string
+  location: string
+  created_at: string
+}
 
 export const api = {
   listThreads: () => request<Thread[]>('GET', '/threads'),
-  createThread: () => request<Thread>('POST', '/threads'),
-  listMessages: (threadId: string) => request<UIMessage[]>('GET', `/threads/${threadId}/messages`),
+  createThread: (projectId?: string) =>
+    request<Thread>('POST', '/threads', projectId ? { projectId } : undefined),
+  listMessages: (threadId: string) => request<CopilotMessage[]>('GET', `/threads/${threadId}/messages`),
+  listProjects: () => request<Project[]>('GET', '/projects'),
+  createProject: (name: string) => request<Project>('POST', '/projects', { name }),
+  getProject: (id: string) => request<Project>('GET', `/projects/${id}`),
+  updateProject: (id: string, changes: { name?: string; notes?: string }) =>
+    request<Project>('PATCH', `/projects/${id}`, changes),
+  listPins: (projectId: string) => request<Pin[]>('GET', `/projects/${projectId}/pins`),
+  createPin: (projectId: string, pin: { chunkId: string; quote: string; threadId: string }) =>
+    request<Pin>('POST', `/projects/${projectId}/pins`, pin),
+  deletePin: (projectId: string, pinId: string) =>
+    request<void>('DELETE', `/projects/${projectId}/pins/${pinId}`),
 }
