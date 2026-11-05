@@ -1,14 +1,19 @@
 import json
 import uuid
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.assistant.agent import FAILURE_MESSAGES, AnswerFailed
+from app.assistant.outputs import Citation, GroundedAnswer
 from app.auth.dependencies import CurrentUser, get_current_user
 from app.chat import orchestrator
 from app.database import chats
+from app.database.engine import get_engine, get_openai
 from app.database.supabase import get_db
 from app.main import app
+from app.retrieval.queries import SourcePassage
 
 ALICE = CurrentUser(id=uuid.uuid4(), email="alice@example.com")
 BOB_ID = uuid.uuid4()
@@ -19,6 +24,8 @@ THREAD_ID = uuid.uuid4()
 def client(monkeypatch):
     app.dependency_overrides[get_current_user] = lambda: ALICE
     app.dependency_overrides[get_db] = lambda: None
+    app.dependency_overrides[get_engine] = lambda: None
+    app.dependency_overrides[get_openai] = lambda: None
     monkeypatch.setattr(orchestrator, "STREAM_DELAY_SECONDS", 0)
     yield TestClient(app)
     app.dependency_overrides.clear()
@@ -42,35 +49,133 @@ def parse_stream(text):
     return [json.loads(event) for event in events[:-1]]
 
 
-def test_stream_sends_reply_then_saves_turn(client, monkeypatch):
-    use_thread(monkeypatch, ALICE.id)
+def grounded(answer="  Revenue was $10 [1].", insufficient_evidence=False) -> GroundedAnswer:
+    passage = SourcePassage(
+        chunk_id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        chunk_index=1,
+        ticker="GOOGL",
+        fiscal_year=2024,
+        form="10-K",
+        filing_date=date(2025, 2, 4),
+        section="Item 7.",
+        page=None,
+        source_url="https://www.sec.gov/x.htm",
+        content="Revenue was $10 in the year.",
+    )
+    citation = Citation(number=1, chunk_id=str(passage.chunk_id), quote="Revenue was $10 in the year.")
+    return GroundedAnswer(
+        answer=answer,
+        citations=[citation],
+        insufficient_evidence=insufficient_evidence,
+        cited_passages=[passage],
+    )
+
+
+def use_answer(monkeypatch, outcome):
+    async def fake_answer(engine, openai, question, usage=None):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(orchestrator, "answer", fake_answer)
+
+
+def record_saves(monkeypatch, log=None):
     saved = []
 
-    async def save_turn(db, thread, user_message, assistant_message):
-        saved.append((user_message, assistant_message))
+    async def save_turn(engine, thread, user_message, assistant_message, result):
+        saved.append((user_message, assistant_message, result))
+        if log is not None:
+            log.append("saved")
 
     monkeypatch.setattr(chats, "save_turn", save_turn)
+    return saved
+
+
+def test_stream_validates_saves_then_sends_citations_and_text(client, monkeypatch):
+    use_thread(monkeypatch, ALICE.id)
+    result = grounded()
+    use_answer(monkeypatch, result)
+    saved = record_saves(monkeypatch)
 
     response = client.post("/chat/stream", json=stream_body())
 
     assert response.status_code == 200
     assert response.headers["x-vercel-ai-ui-message-stream"] == "v1"
     chunks = parse_stream(response.text)
-    assert [c["type"] for c in chunks[:2]] == ["start", "text-start"]
+    assert [c["type"] for c in chunks[:3]] == ["start", "data-citations", "text-start"]
     assert [c["type"] for c in chunks[-2:]] == ["text-end", "finish"]
     reply = "".join(c["delta"] for c in chunks if c["type"] == "text-delta")
-    assert "What was Apple's revenue?" in reply
+    assert reply == "Revenue was $10 [1]."
 
-    [(user_message, assistant_message)] = saved
-    # PostgREST bulk inserts use the union of columns, so both rows must carry the same keys.
+    [(user_message, assistant_message, _)] = saved
     assert user_message.keys() == assistant_message.keys()
     assert user_message["role"] == "user"
     assert user_message["content"] == "What was Apple's revenue?"
     assert user_message["parts"] == [{"type": "text", "text": "What was Apple's revenue?"}]
     assert assistant_message["role"] == "assistant"
     assert assistant_message["content"] == reply
-    assert assistant_message["id"] == chunks[0]["messageId"]
+    assert str(assistant_message["id"]) == chunks[0]["messageId"]
     assert user_message["created_at"] < assistant_message["created_at"]
+
+
+def test_citations_carry_what_the_source_panel_needs(client, monkeypatch):
+    use_thread(monkeypatch, ALICE.id)
+    use_answer(monkeypatch, grounded(insufficient_evidence=True))
+    saved = record_saves(monkeypatch)
+
+    chunks = parse_stream(client.post("/chat/stream", json=stream_body()).text)
+
+    [part] = [c for c in chunks if c["type"] == "data-citations"]
+    assert part["data"]["insufficient_evidence"] is True
+    [citation] = part["data"]["citations"]
+    assert citation["number"] == 1
+    source = citation["source"]
+    assert source["company"] == "Alphabet"
+    assert source["location"] == "Item 7."
+    assert source["page"] is None
+    assert source["filing_date"] == "2025-02-04"
+    assert source["content"] == "Revenue was $10 in the year."
+    assert saved[0][1]["parts"][0] == part
+    assert saved[0][1]["parts"][1] == {"type": "text", "text": "Revenue was $10 [1]."}
+
+
+@pytest.mark.parametrize("reason", ["grounding", "limit", "upstream"])
+def test_failed_answer_sends_one_error_and_saves_nothing(client, monkeypatch, reason):
+    use_thread(monkeypatch, ALICE.id)
+    use_answer(monkeypatch, AnswerFailed(reason))
+    saved = record_saves(monkeypatch)
+
+    chunks = parse_stream(client.post("/chat/stream", json=stream_body()).text)
+
+    assert [c["type"] for c in chunks] == ["start", "error"]
+    assert chunks[1]["errorText"] == FAILURE_MESSAGES[reason]
+    assert saved == []
+
+
+def test_unexpected_failure_leaks_no_detail(client, monkeypatch):
+    use_thread(monkeypatch, ALICE.id)
+    use_answer(monkeypatch, RuntimeError("postgres://secret-host down"))
+    record_saves(monkeypatch)
+
+    chunks = parse_stream(client.post("/chat/stream", json=stream_body()).text)
+
+    assert chunks[-1] == {"type": "error", "errorText": orchestrator.UNEXPECTED_FAILURE}
+
+
+def test_failed_save_shows_no_answer_text(client, monkeypatch):
+    use_thread(monkeypatch, ALICE.id)
+    use_answer(monkeypatch, grounded())
+
+    async def save_turn(*args):
+        raise RuntimeError("insert failed")
+
+    monkeypatch.setattr(chats, "save_turn", save_turn)
+
+    chunks = parse_stream(client.post("/chat/stream", json=stream_body()).text)
+
+    assert [c["type"] for c in chunks] == ["start", "error"]
 
 
 def test_other_users_thread_is_403(client, monkeypatch):

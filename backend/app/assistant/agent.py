@@ -3,11 +3,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal
 
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, OpenAIError
 from pydantic import Field
 from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai.agent import EventStreamHandler
 from pydantic_ai.exceptions import (
     ModelAPIError,
+    RunTimedOut,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
 )
@@ -40,6 +42,7 @@ OVER_BUDGET = "Retrieval budget used. Answer from what you have and say what was
 LIMITS = UsageLimits(request_limit=10, tool_calls_limit=24, total_tokens_limit=300_000)
 # Reasoning tokens count against this too, so it sits above the longest expected answer.
 MAX_OUTPUT_TOKENS = 8_000
+RUN_TIMEOUT_SECONDS = 300
 
 FAILURE_MESSAGES = {
     "grounding": "I couldn't verify an answer against the filings, so I'm not showing one.",
@@ -165,6 +168,7 @@ async def answer(
     question: str,
     history: Sequence[ModelMessage] | None = None,
     usage: RunUsage | None = None,
+    event_stream_handler: EventStreamHandler[AgentDeps] | None = None,
 ) -> GroundedAnswer:
     """Answer from the filings, or raise AnswerFailed. Pass usage to measure failed runs too."""
     # Built per call so a ledger can never carry over between runs.
@@ -178,11 +182,14 @@ async def answer(
             message_history=history,
             usage_limits=LIMITS,
             usage=usage,
+            timeout=RUN_TIMEOUT_SECONDS,
+            event_stream_handler=event_stream_handler,
         )
         return validate(result.output, deps.ledger, deps.searches)
     except UsageLimitExceeded as error:
         raise AnswerFailed("limit") from error
-    except ModelAPIError as error:
+    # OpenAIError: a failed embedding call inside a tool escapes agent.run unwrapped.
+    except (ModelAPIError, RunTimedOut, OpenAIError) as error:
         raise AnswerFailed("upstream") from error
     except (UnexpectedModelBehavior, GroundingError) as error:
         raise AnswerFailed("grounding") from error

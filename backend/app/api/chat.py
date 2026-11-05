@@ -3,6 +3,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from openai import AsyncOpenAI
+from sqlalchemy.ext.asyncio import AsyncEngine
 from supabase import AsyncClient
 
 from app.auth.dependencies import CurrentUser, get_current_user
@@ -10,12 +12,15 @@ from app.chat.messages import ChatRequest, message_text
 from app.chat.orchestrator import stream_turn
 from app.chat.streaming import UI_MESSAGE_STREAM_HEADERS
 from app.database import chats
+from app.database.engine import get_engine, get_openai
 from app.database.supabase import get_db
 
 router = APIRouter()
 
 User = Annotated[CurrentUser, Depends(get_current_user)]
 Db = Annotated[AsyncClient, Depends(get_db)]
+Engine = Annotated[AsyncEngine, Depends(get_engine)]
+OpenAIClient = Annotated[AsyncOpenAI, Depends(get_openai)]
 
 
 async def owned_thread(db: AsyncClient, thread_id: uuid.UUID, user: CurrentUser) -> chats.Row:
@@ -44,13 +49,15 @@ async def list_messages(thread_id: uuid.UUID, user: User, db: Db) -> list[chats.
 
 
 @router.post("/chat/stream")
-async def chat_stream(body: ChatRequest, user: User, db: Db) -> StreamingResponse:
+async def chat_stream(
+    body: ChatRequest, user: User, db: Db, engine: Engine, openai: OpenAIClient
+) -> StreamingResponse:
     thread = await owned_thread(db, body.threadId, user)
     question = body.messages[-1]
     if question.role != "user" or not message_text(question).strip():
         raise HTTPException(422, "The last message must be a non-empty user message")
     return StreamingResponse(
-        stream_turn(db, thread, question),
+        stream_turn(engine, openai, thread, question),
         media_type="text/event-stream",
         headers=UI_MESSAGE_STREAM_HEADERS,
     )

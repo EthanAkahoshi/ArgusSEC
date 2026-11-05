@@ -2,7 +2,7 @@ import re
 import uuid
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 from sqlalchemy import Select, Text, func, select, text
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -30,6 +30,7 @@ class SourcePassage(BaseModel):
     source_url: str
     content: str
 
+    @computed_field
     @property
     def location(self) -> str:
         # 26 chunks have neither; the filing metadata still identifies those.

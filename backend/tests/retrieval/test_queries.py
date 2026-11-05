@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from app.database.models import DocumentChunk
-from app.retrieval.queries import _filtered, keyword_terms, or_tsquery
+from app.retrieval.queries import SourcePassage, _filtered, keyword_terms, or_tsquery
 
 
 def compile_sql(statement) -> str:
@@ -50,3 +50,23 @@ def test_keyword_terms_drop_standalone_numbers_but_keep_product_names():
         "(Microsoft",
         ")",
     ]
+
+
+def test_location_is_serialized_and_falls_back_to_the_section():
+    fields = {
+        "chunk_id": "00000000-0000-0000-0000-000000000001",
+        "document_id": "00000000-0000-0000-0000-000000000002",
+        "chunk_index": 1,
+        "ticker": "GOOGL",
+        "fiscal_year": 2024,
+        "form": "10-K",
+        "filing_date": "2025-02-04",
+        "source_url": "https://www.sec.gov/x.htm",
+        "content": "text",
+    }
+    paged = SourcePassage(**fields, section="Item 7.", page=23)
+    unpaged = SourcePassage(**fields, section="Item 7.", page=None)
+    bare = SourcePassage(**fields, section=None, page=None)
+    assert paged.model_dump()["location"] == "p. 23"
+    assert unpaged.model_dump()["location"] == "Item 7."
+    assert bare.model_dump()["location"] == ""

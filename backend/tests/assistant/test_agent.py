@@ -2,8 +2,9 @@ import asyncio
 import uuid
 from datetime import date
 
+import httpx
 import pytest
-from openai import AsyncOpenAI
+from openai import APIConnectionError, AsyncOpenAI
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -228,3 +229,13 @@ def test_malformed_chunk_id_reports_nothing_found(calls):
     run(script)
     assert script.parts(ToolReturnPart)[0].content == "No passages found."
     assert calls == [("search", None, None)]
+
+
+def test_retrieval_outage_is_a_controlled_failure(monkeypatch):
+    async def failing_search(*args, **kwargs):
+        raise APIConnectionError(request=httpx.Request("POST", "https://api.openai.com"))
+
+    monkeypatch.setattr(retriever, "search", failing_search)
+    with pytest.raises(AnswerFailed) as failure:
+        run(Script([search()]))
+    assert failure.value.reason == "upstream"

@@ -2,7 +2,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import insert, update
+from sqlalchemy.ext.asyncio import AsyncEngine
 from supabase import AsyncClient
+
+from app.assistant.outputs import GroundedAnswer
+from app.chat.messages import citation_records
+from app.database.models import ChatMessage, ChatThread, MessageCitation
 
 Row = dict[str, Any]
 
@@ -48,9 +54,32 @@ async def list_messages(db: AsyncClient, thread_id: uuid.UUID) -> list[Row]:
     return response.data
 
 
-async def save_turn(db: AsyncClient, thread: Row, user_message: Row, assistant_message: Row) -> None:
-    await db.table("chat_messages").insert([user_message, assistant_message]).execute()
-    changes: Row = {"updated_at": datetime.now(UTC).isoformat()}
+async def save_turn(
+    engine: AsyncEngine,
+    thread: Row,
+    user_message: Row,
+    assistant_message: Row,
+    result: GroundedAnswer,
+) -> None:
+    """One transaction, because PostgREST can't span tables: an answer never loses its citations."""
+    citations = [
+        {
+            "message_id": assistant_message["id"],
+            "chunk_id": uuid.UUID(record["chunk_id"]),
+            "citation_number": record["number"],
+            "quote": record["quote"],
+            "source": record["source"],
+        }
+        for record in citation_records(result)
+    ]
+    changes: Row = {"updated_at": datetime.now(UTC)}
     if thread["title"] is None:
         changes["title"] = user_message["content"][:80]
-    await db.table("chat_threads").update(changes).eq("id", thread["id"]).execute()
+
+    async with engine.begin() as connection:
+        await connection.execute(insert(ChatMessage), [user_message, assistant_message])
+        if citations:
+            await connection.execute(insert(MessageCitation), citations)
+        await connection.execute(
+            update(ChatThread).where(ChatThread.id == uuid.UUID(thread["id"])).values(changes)
+        )

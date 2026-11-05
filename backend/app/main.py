@@ -7,13 +7,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.chat import router as chat_router
 from app.config import settings
+from app.database.engine import create_engine, create_openai_client
 from app.database.supabase import create_admin_client
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.supabase = await create_admin_client()
+    app.state.engine = create_engine()
+    app.state.openai = create_openai_client()
     yield
+    await app.state.openai.close()
+    await app.state.engine.dispose()
 
 
 app = FastAPI(title="Document Copilot", lifespan=lifespan)
@@ -32,4 +37,5 @@ async def health() -> dict[str, str]:
 
 
 if __name__ == "__main__":
-    uvicorn.run(app)
+    # psycopg's async mode can't run on Windows' default ProactorEventLoop.
+    uvicorn.run(app, loop="asyncio:SelectorEventLoop")
