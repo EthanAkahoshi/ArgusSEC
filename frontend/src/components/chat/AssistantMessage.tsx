@@ -40,9 +40,10 @@ export default function AssistantMessage({ message, running, selected, onSelect 
       {text && (
         <AnswerText
           text={text}
-          citationNumbers={data?.citations.map((citation) => citation.number) ?? []}
+          citations={data?.citations ?? []}
           selected={selected}
           onSelect={onSelect}
+          markUncited={!running}
         />
       )}
     </>

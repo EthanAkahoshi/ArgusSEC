@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Pin, X } from 'lucide-react'
-import { useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import Excerpt from '@/components/chat/Excerpt'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,21 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
   const citation = citations[index]
   const { source } = citation
   const pinKey = `${citation.chunk_id}:${citation.quote}`
+  const panelRef = useRef<HTMLElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+
+  // Previous and Next keep focus in the panel; a chip clicked in the answer becomes the new place to return to.
+  useEffect(() => {
+    if (panelRef.current?.contains(document.activeElement)) return
+    openerRef.current = document.activeElement as HTMLElement | null
+    panelRef.current?.focus()
+  }, [number])
+
+  useEffect(() => () => openerRef.current?.focus(), [])
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') onClose()
+  }
 
   function move(delta: number) {
     onSelect(citations[(index + delta + citations.length) % citations.length].number)
@@ -45,8 +60,11 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
 
   return (
     <aside
+      ref={panelRef}
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
       aria-label="Source passage"
-      className="flex w-[420px] shrink-0 flex-col border-l bg-card motion-safe:animate-in motion-safe:slide-in-from-right-4 max-[1100px]:absolute max-[1100px]:inset-y-0 max-[1100px]:right-0 max-[1100px]:z-10 max-[1100px]:max-w-full max-[1100px]:shadow-2xl"
+      className="flex min-w-0 flex-[1_0_420px] flex-col border-l bg-card outline-none motion-safe:animate-in motion-safe:slide-in-from-right-4 max-[1100px]:absolute max-[1100px]:inset-y-0 max-[1100px]:right-0 max-[1100px]:z-10 max-[1100px]:w-[420px] max-[1100px]:max-w-full max-[1100px]:shadow-2xl"
     >
       <div className="flex min-h-14 items-center justify-between border-b pr-3 pl-5">
         <h2 className="m-0 text-[15px] font-semibold">Source {number}</h2>
@@ -77,7 +95,7 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
 
         <div>
           <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Quoted in the answer</h3>
-          <p className="m-0 rounded-lg bg-quote px-3 py-2.5 text-sm whitespace-pre-line tabular-nums">{citation.quote}</p>
+          <p className="m-0 max-w-[720px] rounded-lg bg-quote px-3 py-2.5 text-sm whitespace-pre-line tabular-nums">{citation.quote}</p>
         </div>
 
         <div>

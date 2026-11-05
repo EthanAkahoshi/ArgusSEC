@@ -16,6 +16,7 @@ import { citationData, type CopilotMessage, failureReason, messageText } from '@
 import { env } from '@/lib/env'
 import { failureNotice } from '@/lib/failures'
 import { authHeaders } from '@/lib/http'
+import { cn } from '@/lib/utils'
 
 const transport = new DefaultChatTransport<CopilotMessage>({
   api: `${env.API_BASE_URL}/chat/stream`,
@@ -86,10 +87,11 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   const selectedMessage = messages.find((message) => message.id === selection?.messageId)
   const selectedCitations = selectedMessage ? (citationData(selectedMessage)?.citations ?? []) : []
   const failure = status === 'error' && error ? failureNotice(error, failureReason(last)) : null
+  const panelOpen = selection !== null && selectedCitations.some((citation) => citation.number === selection.number)
 
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={cn('flex min-w-0 flex-col', panelOpen ? 'flex-[0_1_680px] max-[1100px]:flex-1' : 'flex-1')}>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {messages.length === 0 && !firstQuestion ? (
             <EmptyState onAsk={send} />
@@ -140,7 +142,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
         </div>
         <Composer onSend={send} busy={busy} onStop={handleStop} />
       </div>
-      {selection && selectedCitations.some((citation) => citation.number === selection.number) && (
+      {panelOpen && (
         <SourcePanel
           citations={selectedCitations}
           number={selection.number}

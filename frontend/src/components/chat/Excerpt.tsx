@@ -6,7 +6,7 @@ export default function Excerpt({ content, quote }: { content: string; quote: st
     <div className="flex flex-col gap-2 text-sm">
       {excerptBlocks(content, quote).map((block, i) =>
         block.kind === 'text' ? (
-          <p key={i} className="m-0">
+          <p key={i} className="m-0 max-w-[720px]">
             {block.hit ? (
               <>
                 {block.text.slice(0, block.hit[0])}
