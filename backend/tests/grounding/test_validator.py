@@ -111,7 +111,7 @@ def test_quote_formatting_differences_are_accepted(content, quote):
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        ("No markers here.", "no citations"),
+        ("No markers here.", "no [n] markers"),
         ("Income rose [1] and fell [2].", "[2] has no citation"),
         ("Income rose [1] and [1, 2].", "separately"),
     ],
@@ -249,3 +249,16 @@ def test_added_dollar_sign_is_accepted_but_a_changed_figure_is_not():
     validate(draft_citing(source, "| Google Cloud | $13,059 | $19,206 |"), ledger_of(source), 1)
     bad = draft_citing(source, "| Google Cloud | $13,059 | $19,207 |")
     assert "does not appear" in problems(bad, ledger_of(source))
+
+
+def test_rejected_paraphrase_is_shown_the_real_sentence():
+    real = "Cash rose, mainly due to a $13.1 billion increase in acquisitions, and a $3.3 billion increase in equipment."
+    source = passage(f"First sentence here.\n{real}\nLast sentence here.")
+    shortened = "Cash rose, mainly due to a $3.3 billion increase in equipment."
+    assert real in problems(draft_citing(source, shortened), ledger_of(source))
+
+
+def test_rejected_table_quote_is_shown_the_real_row():
+    source = passage()
+    wrong = "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n| AWS | 24,631 | 39,835 |"
+    assert "| AWS | 24,631 | 39,834 |" in problems(draft_citing(source, wrong), ledger_of(source))

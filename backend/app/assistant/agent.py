@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal
 
+import structlog
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import Field
 from pydantic_ai import Agent, ModelRetry, RunContext
@@ -30,6 +31,8 @@ from app.grounding.validator import (
 )
 from app.retrieval import retriever
 from app.retrieval.queries import SourcePassage
+
+logger = structlog.get_logger()
 
 Ticker = Literal["AAPL", "AMZN", "GOOGL", "MSFT", "NVDA"]
 
@@ -63,7 +66,7 @@ agent = Agent(
     deps_type=AgentDeps,
     output_type=DraftAnswer,
     instructions=(Path(__file__).parent / "instructions.md").read_text(encoding="utf-8"),
-    retries={"tools": 2, "output": 2},
+    retries={"tools": 2, "output": 3},
     model_settings={"max_tokens": MAX_OUTPUT_TOKENS},
 )
 
@@ -158,6 +161,7 @@ def grounded(ctx: RunContext[AgentDeps], draft: DraftAnswer) -> DraftAnswer:
     try:
         validate(draft, ctx.deps.ledger, ctx.deps.searches)
     except GroundingError as error:
+        logger.info("citations_rejected", problems=error.problems)
         raise ModelRetry(str(error)) from error
     return draft
 

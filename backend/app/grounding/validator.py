@@ -1,5 +1,6 @@
 import re
 import uuid
+from difflib import SequenceMatcher
 
 from app.assistant.outputs import Citation, DraftAnswer, GroundedAnswer
 from app.retrieval.queries import SourcePassage
@@ -13,6 +14,8 @@ MIN_QUOTE_CHARS = 15
 MAX_UNCITED_REFUSAL_CHARS = 600
 # Tools show the first 8 characters of a chunk id, because models mistype full UUIDs.
 MIN_ID_CHARS = 8
+SENTENCE_OR_LINE = re.compile(r"(?<=[.!?])\s+|\n")
+MAX_NEAREST_CHARS = 600
 # Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
 # which also removes "| - | - |" separator rows. Letters and digits are never touched.
 LAYOUT = str.maketrans(
@@ -50,6 +53,15 @@ def quote_in_passage(quote: str, passage: SourcePassage) -> bool:
     return bool(lines) and all(line in content for line in lines)
 
 
+def nearest_text(quote: str, passage: SourcePassage) -> str:
+    """The passage's closest sentence or row to the first quoted line that didn't match."""
+    content = normalized(passage.content)
+    target = next((line for line in quote.splitlines() if normalized(line) not in content), quote)
+    candidates = [text for text in SENTENCE_OR_LINE.split(passage.content) if text.strip()]
+    closest = max(candidates, key=lambda text: SequenceMatcher(None, target, text).ratio())
+    return closest.strip()[:MAX_NEAREST_CHARS]
+
+
 def citation_problems(citation: Citation, ledger: dict[uuid.UUID, SourcePassage]) -> list[str]:
     label = f"Citation [{citation.number}]"
     passage = find_passage(ledger, citation.chunk_id)
@@ -59,7 +71,10 @@ def citation_problems(citation: Citation, ledger: dict[uuid.UUID, SourcePassage]
         return [f"{label}: quote is too short; copy a full sentence or table row."]
     if not quote_in_passage(citation.quote, passage):
         where = f'quote "{citation.quote[:200]}" does not appear in chunk {citation.chunk_id}'
-        return [f"{label}: {where}. Copy one sentence or one table row exactly as shown."]
+        # Without the real text, the model repeats the same paraphrase on every retry.
+        nearest = nearest_text(citation.quote, passage)
+        fix = "Copy text exactly, with every word and cell. Rows go on separate lines."
+        return [f'{label}: {where}. {fix} The closest text in that chunk is: "{nearest}"']
     return []
 
 
@@ -97,10 +112,13 @@ def validate(
     # A citation with no marker supports nothing the reader sees, so it's dropped, not an error.
     markers = used_markers(draft.answer)
     kept = [citation for citation in draft.citations if citation.number in markers]
-    draft = draft.model_copy(update={"citations": kept})
-
+    forgot_markers = bool(draft.citations) and not kept and not draft.insufficient_evidence
     problems = [] if draft.answer.strip() else ["The answer is empty."]
-    problems += evidence_problems(draft, searches_run)
+    if forgot_markers:
+        problems.append("The answer has no [n] markers. Put one straight after each claim it supports.")
+    else:
+        problems += evidence_problems(draft.model_copy(update={"citations": kept}), searches_run)
+    draft = draft.model_copy(update={"citations": kept})
     problems += marker_problems(draft)
     for citation in kept:
         problems += citation_problems(citation, ledger)
