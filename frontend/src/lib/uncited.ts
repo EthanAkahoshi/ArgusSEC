@@ -1,6 +1,6 @@
 const MARKER = /\[\d+\]/
-// A marker can sit after the full stop, as in "$5 million.[1] Next sentence".
-const SENTENCE_GAP = /((?<=[.!?](?:\[\d+\])*)\s+)/
+// A marker can sit after the full stop, as in "$5 million.[1] Next" or "$5 million. [1] Next".
+const SENTENCE_GAP = /((?<=[.!?](?:\s*\[\d+\])*)\s+(?!\[\d))/
 const NUMBER = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`
 const SCALE = 'percent|basis points|thousand|million|billion|trillion'
 // Money, percentages, scaled amounts and comma-grouped numbers. Years, page numbers and "10-K" don't match.

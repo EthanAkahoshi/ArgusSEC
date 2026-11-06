@@ -33,6 +33,14 @@ QUESTIONS = [question for question, _ in BRIEF_QUESTIONS] + PROBES
 MARKER = re.compile(r"\[\d+\]")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+# A marker can sit after the full stop, as in "$5 million. [1] Next sentence".
+MARKER_AFTER_STOP = re.compile(r"([.!?])((?:\s*\[\d+\])+)")
+# Same figures as frontend/src/lib/uncited.ts, so years, page numbers and "10-K" don't count.
+FIGURE = re.compile(
+    r"\$\s?\d|\d\s?%|\d\s?(?:percent|basis points|thousand|million|billion|trillion)\b"
+    r"|\b\d{1,3}(?:,\d{3})+",
+    re.IGNORECASE,
+)
 
 
 def numbers_in(text: str) -> set[str]:
@@ -45,8 +53,9 @@ def numbers_not_in_sources(result: GroundedAnswer) -> list[str]:
 
 
 def uncited_number_sentences(text: str) -> list[str]:
-    sentences = [sentence.strip() for sentence in SENTENCE_END.split(text)]
-    return [s for s in sentences if NUMBER.search(s) and not MARKER.search(s)]
+    moved = MARKER_AFTER_STOP.sub(r"\2\1", text)
+    sentences = [sentence.strip() for sentence in SENTENCE_END.split(moved)]
+    return [s for s in sentences if FIGURE.search(s) and not MARKER.search(s)]
 
 
 def retry_reasons(messages: list[ModelMessage]) -> list[str]:

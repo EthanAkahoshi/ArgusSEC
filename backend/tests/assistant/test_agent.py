@@ -155,6 +155,15 @@ def test_soft_cap_stops_retrieval_and_tells_the_model_to_answer(calls, monkeypat
     assert script.parts(ToolReturnPart)[1].content == OVER_BUDGET
 
 
+def test_token_soft_cap_stops_retrieval(calls, monkeypatch):
+    monkeypatch.setattr(agent_module, "MAX_RETRIEVAL_TOKENS", 0)
+    script = Script([search()])
+    with pytest.raises(AnswerFailed):
+        run(script)
+    assert calls == []
+    assert script.parts(ToolReturnPart)[0].content == OVER_BUDGET
+
+
 def test_invented_chunk_is_corrected_on_retry(calls):
     script = Script([search()], draft(uuid.uuid4()), draft(SOURCE.chunk_id))
     assert run(script).cited_passages == [SOURCE]

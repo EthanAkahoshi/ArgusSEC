@@ -40,9 +40,12 @@ SEARCH_K = 6
 # Soft caps: past these, tools tell the model to answer, so analysts get a partial answer.
 MAX_SEARCHES = 12
 MAX_READS = 6
+# Every request resends all it has read, so late searches cost the most. Past this, the rest of
+# the hard token cap is kept for drafting and citation retries.
+MAX_RETRIEVAL_TOKENS = 150_000
 OVER_BUDGET = "Retrieval budget used. Answer from what you have and say what wasn't covered."
 # Hard caps for a run that ignores the soft ones.
-LIMITS = UsageLimits(request_limit=10, tool_calls_limit=24, total_tokens_limit=300_000)
+LIMITS = UsageLimits(request_limit=10, tool_calls_limit=24, total_tokens_limit=400_000)
 # Reasoning tokens count against this too, so it sits above the longest expected answer.
 MAX_OUTPUT_TOKENS = 8_000
 RUN_TIMEOUT_SECONDS = 300
@@ -99,7 +102,7 @@ async def search_filings(
         fiscal_years: Limit the search to these fiscal years.
     """
     deps = ctx.deps
-    if deps.searches >= MAX_SEARCHES:
+    if deps.searches >= MAX_SEARCHES or ctx.usage.total_tokens >= MAX_RETRIEVAL_TOKENS:
         return OVER_BUDGET
     deps.searches += 1
     tickers = [ticker] if ticker else None
@@ -116,7 +119,7 @@ async def read_chunk(ctx: RunContext[AgentDeps], chunk_id: str) -> str:
     Args:
         chunk_id: The id of a passage.
     """
-    return await read(ctx.deps, chunk_id, 0, 0)
+    return await read(ctx, chunk_id, 0, 0)
 
 
 @agent.tool
@@ -133,7 +136,7 @@ async def read_surrounding_chunks(
         before: Chunks to read before it.
         after: Chunks to read after it.
     """
-    return await read(ctx.deps, chunk_id, before, after)
+    return await read(ctx, chunk_id, before, after)
 
 
 def resolve_chunk_id(deps: AgentDeps, reference: str) -> uuid.UUID | None:
@@ -146,8 +149,9 @@ def resolve_chunk_id(deps: AgentDeps, reference: str) -> uuid.UUID | None:
         return None
 
 
-async def read(deps: AgentDeps, reference: str, before: int, after: int) -> str:
-    if deps.reads >= MAX_READS:
+async def read(ctx: RunContext[AgentDeps], reference: str, before: int, after: int) -> str:
+    deps = ctx.deps
+    if deps.reads >= MAX_READS or ctx.usage.total_tokens >= MAX_RETRIEVAL_TOKENS:
         return OVER_BUDGET
     deps.reads += 1
     chunk_id = resolve_chunk_id(deps, reference)

@@ -50,3 +50,12 @@ def test_number_missing_from_sources_is_reported():
 def test_sentences_with_figures_and_no_marker_are_reported():
     text = "Sales were $10 million [1]. Margins rose to 30%. Growth was steady."
     assert uncited_number_sentences(text) == ["Margins rose to 30%."]
+
+
+def test_marker_after_the_full_stop_counts_for_its_sentence():
+    text = "Sales were $10 million. [1][2] Margins rose to 30%."
+    assert uncited_number_sentences(text) == ["Margins rose to 30%."]
+
+
+def test_years_and_filing_names_are_not_figures():
+    assert uncited_number_sentences("The 2024 10-K, page 27, covers this.") == []

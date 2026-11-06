@@ -76,7 +76,7 @@ The corpus is 25 filings and 4,365 chunks, all re-embedded.
 | Answer format | Plain paragraphs and `-` bullets, with no Markdown library |
 | Follow-up questions | Include them, as the last stage |
 | Failed turn | Save nothing, including the question. It stays on screen with Try again |
-| Figure coverage checks | Report in the eval only, not enforced |
+| Figure coverage checks | Comma-grouped figures must be in a cited passage. Missing markers and calculations are reported, not enforced |
 | Source panel | Docked beside the answer, not an overlay |
 | Theme | Dark only for now |
 | Projects | Private to each analyst, with pinned passages |

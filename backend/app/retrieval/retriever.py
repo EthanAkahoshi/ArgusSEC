@@ -16,6 +16,8 @@ from app.retrieval.queries import (
 
 # Candidates pulled from each retriever before fusion.
 CANDIDATE_K = 50
+# Chunks reserved for each requested year, so one year can't fill a multi-year search.
+PER_YEAR = 2
 
 
 async def embed_query(openai: AsyncOpenAI, query: str) -> list[float]:
@@ -53,6 +55,19 @@ async def hybrid_ids(
     return await asyncio.gather(semantic(), keyword())
 
 
+def balanced(passages: list[SourcePassage], fiscal_years: list[int], k: int) -> list[SourcePassage]:
+    """The best PER_YEAR passages of each year, topped up to k, in rank order."""
+    quota = dict.fromkeys(fiscal_years, PER_YEAR)
+    keep = []
+    for passage in passages:
+        if quota.get(passage.fiscal_year, 0) > 0:
+            quota[passage.fiscal_year] -= 1
+            keep.append(passage.chunk_id)
+    spare = max(k - len(keep), 0)
+    keep += [p.chunk_id for p in passages if p.chunk_id not in keep][:spare]
+    return [passage for passage in passages if passage.chunk_id in keep]
+
+
 async def search(
     engine: AsyncEngine,
     openai: AsyncOpenAI,
@@ -65,11 +80,12 @@ async def search(
         engine, openai, query, tickers, fiscal_years
     )
     fused = [
-        chunk_id
-        for chunk_id, _ in reciprocal_rank_fusion([semantic_ids, keyword_ids])[:k]
+        chunk_id for chunk_id, _ in reciprocal_rank_fusion([semantic_ids, keyword_ids])
     ]
+    multi_year = len(set(fiscal_years or [])) > 1
     async with engine.connect() as connection:
-        return await fetch_passages(connection, fused)
+        passages = await fetch_passages(connection, fused if multi_year else fused[:k])
+    return balanced(passages, fiscal_years, k) if multi_year else passages
 
 
 async def neighbors(

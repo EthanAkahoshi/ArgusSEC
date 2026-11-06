@@ -251,6 +251,47 @@ def test_added_dollar_sign_is_accepted_but_a_changed_figure_is_not():
     assert "does not appear" in problems(bad, ledger_of(source))
 
 
+def test_figure_in_no_cited_passage_is_rejected():
+    source = passage()
+    invented = draft_citing(source, answer="Income was $14,877 million on sales of $271,883 million [1].")
+    missing = problems(invented, ledger_of(source)).split("in no cited passage")[1]
+    assert "271,883" in missing
+    assert "14,877" not in missing
+
+
+def test_figure_only_in_an_uncited_passage_is_rejected():
+    cited, other = passage(), passage("| Net sales | $315,880 |")
+    draft = draft_citing(cited, answer="Sales were $315,880 million [1].")
+    assert "315,880" in problems(draft, ledger_of(cited, other))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Income was $24,967 million [1].",
+        "Income was $24,967.5 million, 39.4% of sales [1].",
+        "It covers 2024, page 27, and 10-K items [1].",
+    ],
+)
+def test_real_or_calculated_figures_pass(answer):
+    source = passage()
+    assert validate(draft_citing(source, answer=answer), ledger_of(source), 1).answer == answer
+
+
+def test_escaped_ampersand_in_a_chunk_matches_a_plain_quote():
+    source = passage("Research &amp; development costs rose in the year.")
+    quote = "Research & development costs rose in the year."
+    assert validate(draft_citing(source, quote), ledger_of(source), 1).citations
+
+
+def test_quote_in_another_retrieved_chunk_names_that_chunk_and_filing():
+    quote = "We spent heavily on capital expenditures this year."
+    cited, home = passage(), passage(quote)
+    message = problems(draft_citing(cited, quote), ledger_of(cited, home))
+    assert f"{str(home.chunk_id)[:8]} (AMZN FY2024)" in message
+    assert "closest text" not in message
+
+
 def test_rejected_paraphrase_is_shown_the_real_sentence():
     real = "Cash rose, mainly due to a $13.1 billion increase in acquisitions, and a $3.3 billion increase in equipment."
     source = passage(f"First sentence here.\n{real}\nLast sentence here.")

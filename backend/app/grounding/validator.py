@@ -1,3 +1,4 @@
+import html
 import re
 import uuid
 from difflib import SequenceMatcher
@@ -16,6 +17,9 @@ MAX_UNCITED_REFUSAL_CHARS = 600
 MIN_ID_CHARS = 8
 SENTENCE_OR_LINE = re.compile(r"(?<=[.!?])\s+|\n")
 MAX_NEAREST_CHARS = 600
+# Figures from filings carry a thousands comma. Calculated percentages and ratios don't, so they
+# aren't checked here, and a wrong calculation from real inputs still passes.
+FILING_FIGURE = re.compile(r"(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d)")
 # Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
 # which also removes "| - | - |" separator rows. Letters and digits are never touched.
 LAYOUT = str.maketrans(
@@ -33,7 +37,8 @@ def normalized(text: str) -> str:
     # Whitespace is dropped, not collapsed, so "$ 63,946" matches "$63,946". A changed word or
     # figure still fails. shortcut: adjacent cells join up, so "1 | 234" would match "1234";
     # add cell boundaries if a quote is ever seen abusing that.
-    return "".join(text.translate(LAYOUT).split())
+    # Unescaped because chunking stored 8% of chunks with "&amp;", so a correct "&" quote failed.
+    return "".join(html.unescape(text).translate(LAYOUT).split())
 
 
 def find_passage(
@@ -71,6 +76,11 @@ def citation_problems(citation: Citation, ledger: dict[uuid.UUID, SourcePassage]
         return [f"{label}: quote is too short; copy a full sentence or table row."]
     if not quote_in_passage(citation.quote, passage):
         where = f'quote "{citation.quote[:200]}" does not appear in chunk {citation.chunk_id}'
+        # Not repointed automatically: the same text recurs across filings, so that could put a
+        # figure under the wrong year. nearest_text would imply the quote itself is wrong.
+        if homes := [p for p in ledger.values() if quote_in_passage(citation.quote, p)]:
+            found = ", ".join(f"{str(p.chunk_id)[:MIN_ID_CHARS]} ({p.ticker} FY{p.fiscal_year})" for p in homes)
+            return [f"{label}: {where}, but it is in {found}. Cite the filing your claim is about."]
         # Without the real text, the model repeats the same paraphrase on every retry.
         nearest = nearest_text(citation.quote, passage)
         fix = "Copy text exactly, with every word and cell. Rows go on separate lines."
@@ -105,6 +115,18 @@ def evidence_problems(draft: DraftAnswer, searches_run: int) -> list[str]:
     return problems
 
 
+def figure_problems(answer: str, passages: list[SourcePassage]) -> list[str]:
+    # shortcut: any cited passage counts, so a real figure under the wrong year or company passes;
+    # check each sentence against its own markers if that shows up in the evals.
+    sources = set(FILING_FIGURE.findall("\n".join(passage.content for passage in passages)))
+    missing = sorted(set(FILING_FIGURE.findall(answer)) - sources)
+    if not missing:
+        return []
+    listed = ", ".join(missing)
+    fix = "Search for the passage that states each one and cite it, or remove it and anything calculated from it."
+    return [f"These figures are in no cited passage: {listed}. {fix}"]
+
+
 def validate(
     draft: DraftAnswer, ledger: dict[uuid.UUID, SourcePassage], searches_run: int
 ) -> GroundedAnswer:
@@ -122,6 +144,8 @@ def validate(
     problems += marker_problems(draft)
     for citation in kept:
         problems += citation_problems(citation, ledger)
+    found = [find_passage(ledger, citation.chunk_id) for citation in kept]
+    problems += figure_problems(draft.answer, [passage for passage in found if passage])
     if problems:
         raise GroundingError(problems)
 
