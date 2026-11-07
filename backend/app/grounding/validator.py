@@ -16,6 +16,8 @@ MAX_UNCITED_REFUSAL_CHARS = 600
 # Tools show the first 8 characters of a chunk id, because models mistype full UUIDs.
 MIN_ID_CHARS = 8
 SENTENCE_OR_LINE = re.compile(r"(?<=[.!?])\s+|\n")
+# A marker can sit after the full stop, as in "$5 million. [1] Next sentence".
+MARKER_AFTER_STOP = re.compile(r"([.!?])((?:\s*\[\d+\])+)")
 MAX_NEAREST_CHARS = 600
 # Figures from filings carry a thousands comma. Calculated percentages and ratios don't, so they
 # aren't checked here, and a wrong calculation from real inputs still passes.
@@ -115,16 +117,34 @@ def evidence_problems(draft: DraftAnswer, searches_run: int) -> list[str]:
     return problems
 
 
-def figure_problems(answer: str, passages: list[SourcePassage]) -> list[str]:
-    # shortcut: any cited passage counts, so a real figure under the wrong year or company passes;
-    # check each sentence against its own markers if that shows up in the evals.
-    sources = set(FILING_FIGURE.findall("\n".join(passage.content for passage in passages)))
-    missing = sorted(set(FILING_FIGURE.findall(answer)) - sources)
-    if not missing:
-        return []
-    listed = ", ".join(missing)
-    fix = "Search for the passage that states each one and cite it, or remove it and anything calculated from it."
-    return [f"These figures are in no cited passage: {listed}. {fix}"]
+def figures_in(passages: list[SourcePassage]) -> set[str]:
+    return set(FILING_FIGURE.findall("\n".join(passage.content for passage in passages)))
+
+
+def misplaced_figures(answer: str, cited: dict[int, SourcePassage], skip: set[str]) -> list[str]:
+    """A figure must be in a passage its own sentence cites, so [1] can't vouch for [2]'s number."""
+    # shortcut: a figure from the wrong year's column of the same row still passes; match it to
+    # the table header if hand-grading finds that happening. Unmarked sentences are only reported.
+    problems = []
+    for claim in SENTENCE_OR_LINE.split(MARKER_AFTER_STOP.sub(r"\2\1", answer)):
+        own = [cited[number] for number in used_markers(claim) if number in cited]
+        strays = sorted(set(FILING_FIGURE.findall(claim)) - figures_in(own) - skip)
+        if own and strays:
+            problems.append(
+                f'In "{claim.strip()[:200]}", {", ".join(strays)} is in no passage this sentence cites. '
+                "Cite the passage that states it, straight after the figure."
+            )
+    return problems
+
+
+def figure_problems(answer: str, cited: dict[int, SourcePassage]) -> list[str]:
+    missing = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
+    problems = misplaced_figures(answer, cited, skip=missing)
+    if missing:
+        listed = ", ".join(sorted(missing))
+        fix = "Search for the passage that states each one and cite it, or remove it and anything calculated from it."
+        problems.append(f"These figures are in no cited passage: {listed}. {fix}")
+    return problems
 
 
 def validate(
@@ -144,8 +164,8 @@ def validate(
     problems += marker_problems(draft)
     for citation in kept:
         problems += citation_problems(citation, ledger)
-    found = [find_passage(ledger, citation.chunk_id) for citation in kept]
-    problems += figure_problems(draft.answer, [passage for passage in found if passage])
+    found = {citation.number: find_passage(ledger, citation.chunk_id) for citation in kept}
+    problems += figure_problems(draft.answer, {number: p for number, p in found.items() if p})
     if problems:
         raise GroundingError(problems)
 

@@ -265,6 +265,57 @@ def test_figure_only_in_an_uncited_passage_is_rejected():
     assert "315,880" in problems(draft, ledger_of(cited, other))
 
 
+def two_sources(answer: str) -> tuple[DraftAnswer, dict]:
+    microsoft = passage("| Additions to property and equipment | (44,477) |")
+    alphabet = passage("| Purchases of property and equipment | (52,535) |")
+    citations = [
+        Citation(number=1, chunk_id=str(microsoft.chunk_id), quote="| Additions to property and equipment | (44,477) |"),
+        Citation(number=2, chunk_id=str(alphabet.chunk_id), quote="| Purchases of property and equipment | (52,535) |"),
+    ]
+    return DraftAnswer(answer=answer, citations=citations), ledger_of(microsoft, alphabet)
+
+
+def test_figures_swapped_between_two_sources_are_rejected():
+    draft, ledger = two_sources("Microsoft spent $52,535 million [1]. Alphabet spent $44,477 million [2].")
+    found = problems(draft, ledger)
+    assert "52,535 is in no passage this sentence cites" in found
+    assert "44,477 is in no passage this sentence cites" in found
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Microsoft spent $44,477 million [1]. Alphabet spent $52,535 million [2].",
+        "Microsoft spent $44,477 million. [1] Alphabet spent $52,535 million. [2]",
+        "Microsoft spent $44,477 million.[1] Alphabet spent $52,535 million.[2]",
+        "They spent $44,477 million and $52,535 million [1][2].",
+        "Spending rose.\n- Microsoft: $44,477 million [1]\n- Alphabet: $52,535 million [2]",
+    ],
+)
+def test_figures_under_their_own_citations_pass(answer):
+    draft, ledger = two_sources(answer)
+    assert validate(draft, ledger, 1).answer == answer
+
+
+def test_a_figure_in_an_unmarked_sentence_is_not_a_placement_problem():
+    draft, ledger = two_sources("Microsoft spent $44,477 million. Alphabet spent $52,535 million [1][2].")
+    assert validate(draft, ledger, 1).answer
+
+
+def test_figure_in_no_passage_is_reported_once():
+    draft, ledger = two_sources("Microsoft spent $99,999 million [1]. Alphabet spent $52,535 million [2].")
+    found = problems(draft, ledger)
+    assert "in no cited passage: 99,999" in found
+    assert "no passage this sentence cites" not in found
+
+
+def test_wrong_column_of_the_same_row_is_a_known_limit():
+    source = passage("| Operating income | $22,841 | $24,631 | $39,834 |")
+    quote = "| Operating income | $22,841 | $24,631 | $39,834 |"
+    draft = draft_citing(source, quote, answer="AWS operating income in 2024 was $24,631 million [1].")
+    assert validate(draft, ledger_of(source), 1).citations
+
+
 @pytest.mark.parametrize(
     "answer",
     [
