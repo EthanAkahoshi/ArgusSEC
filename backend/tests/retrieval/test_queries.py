@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
@@ -45,7 +46,6 @@ def test_keyword_terms_drop_standalone_numbers_but_keep_product_names():
         "H100",
         "demand",
         "from",
-        "fiscal",
         "-",
         "(Microsoft",
         ")",
@@ -70,3 +70,19 @@ def test_location_is_serialized_and_falls_back_to_the_section():
     assert paged.model_dump()["location"] == "p. 23"
     assert unpaged.model_dump()["location"] == "Item 7."
     assert bare.model_dump()["location"] == ""
+
+
+@pytest.mark.parametrize(
+    ("query", "by_ticker", "expected"),
+    [
+        ("additions to property and equipment fiscal 2024", False, "additions to property and equipment"),
+        ("What were Microsoft's additions in fiscal year 2025?", True, "What were additions in ?"),
+        ("Microsoft’s capital expenditures", True, "capital expenditures"),
+        ("Microsoft capital expenditures", False, "Microsoft capital expenditures"),
+        ("H100 export rules", True, "H100 export rules"),
+        ("Google Cloud revenue", True, "Google Cloud revenue"),
+        ("fiscal 2024", True, "fiscal 2024"),
+    ],
+)
+def test_keyword_terms_drops_words_the_filters_cover(query, by_ticker, expected):
+    assert keyword_terms(query, filtered_by_ticker=by_ticker) == expected

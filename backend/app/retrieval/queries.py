@@ -12,6 +12,10 @@ from app.database.models import DocumentChunk, SourceDocument
 # HNSW returns at most ef_search rows (default 40), which would cap candidate_k.
 HNSW_EF_SEARCH = 100
 STANDALONE_NUMBER = re.compile(r"\b\d+\b")
+# The fiscal_years filter covers these. "Fiscal" fills the prose but never a table row, so
+# leaving it in pushes the row an analyst wants below prose that only repeats the word.
+PERIOD_WORD = re.compile(r"\b(?:fiscal|years?)\b", re.IGNORECASE)
+COMPANY_NAME = re.compile(r"\b(?:apple|amazon|alphabet|microsoft|nvidia)(?:['’]s)?(?=\s|$|[^\w'’])", re.IGNORECASE)
 
 
 class SourcePassage(BaseModel):
@@ -69,10 +73,14 @@ async def semantic_search(
     return list((await connection.scalars(statement)).all())
 
 
-def keyword_terms(query: str) -> str:
+def keyword_terms(query: str, filtered_by_ticker: bool = False) -> str:
     # Standalone numbers (mostly years) swamp the ranking: every financial table repeats
     # "2021 … 2025". Years go through the fiscal_years filter; H100-style names survive.
-    return STANDALONE_NUMBER.sub(" ", query)
+    terms = PERIOD_WORD.sub(" ", STANDALONE_NUMBER.sub(" ", query))
+    if filtered_by_ticker:
+        terms = COMPANY_NAME.sub(" ", terms)
+    # A query of only these words, such as "fiscal 2024", still needs something to search for.
+    return " ".join(terms.split()) or query
 
 
 def or_tsquery(query: str):
@@ -90,11 +98,18 @@ async def keyword_search(
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
 ) -> list[uuid.UUID]:
-    tsquery = or_tsquery(keyword_terms(query))
+    terms = keyword_terms(query, filtered_by_ticker=bool(tickers))
+    tsquery = or_tsquery(terms)
+    matches = DocumentChunk.search_vector.op("@@")
     statement = (
         _filtered(select(DocumentChunk.id), tickers, fiscal_years)
-        .where(DocumentChunk.search_vector.op("@@")(tsquery))
-        .order_by(func.ts_rank_cd(DocumentChunk.search_vector, tsquery).desc())
+        .where(matches(tsquery))
+        # ts_rank_cd has no idea which words are rare, so it can't favour a whole phrase alone.
+        .order_by(
+            matches(func.phraseto_tsquery("english", terms)).desc(),
+            matches(func.plainto_tsquery("english", terms)).desc(),
+            func.ts_rank_cd(DocumentChunk.search_vector, tsquery).desc(),
+        )
         .limit(k)
     )
     return list((await connection.scalars(statement)).all())
