@@ -74,7 +74,9 @@ def result_record(question: GoldQuestion, run: int, result: GroundedAnswer) -> d
         "run": run,
         "status": "answered",
         "refused": refused(result),
-        "correct": refused(result) if question.should_refuse else answer_matches(question, result.answer),
+        # A right figure in a refusal isn't a right answer: an analyst is told not to rely on it.
+        "correct": refused(result) == question.should_refuse
+        and (question.should_refuse or answer_matches(question, result.answer)),
         "uncited_figures": len(uncited_number_sentences(result.answer)),
         "answer": result.answer,
         "citations": citations,

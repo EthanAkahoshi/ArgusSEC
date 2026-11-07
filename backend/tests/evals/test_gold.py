@@ -51,9 +51,9 @@ def question(**fields) -> GoldQuestion:
 
 def test_gold_file_is_well_formed():
     questions = load_gold()
-    assert len(questions) == 50
-    assert len({q.id for q in questions}) == 50
-    assert Counter(q.kind for q in questions) == {"figure": 22, "narrative": 15, "compare": 6, "refusal": 7}
+    assert len(questions) == 80
+    assert len({q.id for q in questions}) == 80
+    assert Counter(q.kind for q in questions) == {"figure": 35, "narrative": 22, "compare": 11, "refusal": 12}
     for q in questions:
         assert q.should_refuse == (q.kind == "refusal")
         assert q.should_refuse or (q.evidence and (q.figures or q.terms))
@@ -146,6 +146,11 @@ def test_result_record_scores_a_grounded_answer():
     assert record["refused"] is False
     assert record["citations"][0]["on_target"] is True
     assert record["citations"][0]["sentence"] == "AWS made $39.8 billion [1]."
+
+
+def test_right_figure_in_a_refusal_is_not_correct():
+    gold = question(figures=["39,834"], unit="millions")
+    assert result_record(gold, 1, grounded("It may be $39,834 million [1].", insufficient=True))["correct"] is False
 
 
 def test_refusal_question_is_correct_only_when_refused():

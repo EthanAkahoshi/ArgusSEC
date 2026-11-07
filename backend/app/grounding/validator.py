@@ -2,6 +2,8 @@ import html
 import re
 import uuid
 from difflib import SequenceMatcher
+from itertools import permutations
+from typing import NamedTuple
 
 from app.assistant.outputs import Citation, DraftAnswer, GroundedAnswer
 from app.retrieval.queries import SourcePassage
@@ -19,14 +21,26 @@ SENTENCE_OR_LINE = re.compile(r"(?<=[.!?])\s+|\n")
 # A marker can sit after the full stop, as in "$5 million. [1] Next sentence".
 MARKER_AFTER_STOP = re.compile(r"([.!?])((?:\s*\[\d+\])+)")
 MAX_NEAREST_CHARS = 600
-# Figures from filings carry a thousands comma. Calculated percentages and ratios don't, so they
-# aren't checked here, and a wrong calculation from real inputs still passes.
 FILING_FIGURE = re.compile(r"(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d)")
+NUMBER = r"\d+(?:,\d{3})*(?:\.\d+)?"
+ANY_NUMBER = re.compile(rf"(?<![\d,.]){NUMBER}")
+AMOUNT = re.compile(rf"(?<![\d,.])({NUMBER})\s*(million|billion|trillion)\b", re.IGNORECASE)
+PERCENT = re.compile(rf"(?<![\d,.])({NUMBER})\)?\s*(?:%|percent\b)", re.IGNORECASE)
+UNIT = {"million": 1e6, "billion": 1e9, "trillion": 1e12}
+# Filing tables are in millions, so "33,088" in a table backs "$33.1 billion" in an answer.
+TABLE_UNIT = UNIT["million"]
 # Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
 # which also removes "| - | - |" separator rows. Letters and digits are never touched.
 LAYOUT = str.maketrans(
     {"‘": "'", "’": "'", "“": '"', "”": '"'} | dict.fromkeys("|•·-–—$")
 )
+
+
+class Figure(NamedTuple):
+    text: str
+    value: float
+    # Half the last written digit, so "$33.1 billion" covers anything that rounds to it.
+    margin: float
 
 
 class GroundingError(Exception):
@@ -137,10 +151,73 @@ def misplaced_figures(answer: str, cited: dict[int, SourcePassage], skip: set[st
     return problems
 
 
+def figure(text: str, digits: str, scale: float = 1) -> Figure:
+    decimals = len(digits.partition(".")[2])
+    return Figure(text, float(digits.replace(",", "")) * scale, 0.5 * 10**-decimals * scale)
+
+
+def amounts_in(text: str) -> list[Figure]:
+    return [figure(m[0], m[1], UNIT[m[2].lower()]) for m in AMOUNT.finditer(text)]
+
+
+def percents_in(text: str) -> list[Figure]:
+    return [figure(m[0], m[1]) for m in PERCENT.finditer(text)]
+
+
+def table_figures_in(text: str) -> list[Figure]:
+    return [figure(found, found, TABLE_UNIT) for found in FILING_FIGURE.findall(text)]
+
+
+def is_stated(claim: Figure, values: list[float]) -> bool:
+    return any(abs(value - claim.value) <= claim.margin for value in values)
+
+
+def is_sum_or_difference(claim: Figure, inputs: list[Figure]) -> bool:
+    return any(
+        abs(abs(a.value + sign * b.value) - claim.value) <= claim.margin + a.margin + b.margin
+        for a, b in permutations(inputs, 2)
+        for sign in (1, -1)
+    )
+
+
+def is_share_or_growth(claim: Figure, inputs: list[Figure]) -> bool:
+    for a, b in permutations(inputs, 2):
+        ratio = a.value / b.value
+        margin = claim.margin + 100 * ratio * (a.margin / a.value + b.margin / b.value)
+        if min(abs(ratio * 100 - claim.value), abs(abs(ratio - 1) * 100 - claim.value)) <= margin:
+            return True
+    return False
+
+
+def unsupported_figures(answer: str, passages: list[SourcePassage], absent: set[str]) -> set[str]:
+    """Figures in no cited passage that also aren't worked out from figures the answer shows.
+
+    A calculation needs its inputs on the page, as the rules ask, so it can be checked. Limiting it
+    to the answer's own figures matters: a passage has enough numbers to reach almost any result.
+    """
+    source = "\n".join(passage.content for passage in passages)
+    numbers = [figure(found, found).value for found in ANY_NUMBER.findall(source)]
+    # shortcut: any matching number backs a percent, because table cells often drop the "%" sign.
+    amounts = [f.value for f in amounts_in(source)] + numbers + [n * TABLE_UNIT for n in numbers]
+    inputs = [f for f in amounts_in(answer) + table_figures_in(answer) if f.value]
+    percents = percents_in(answer)
+    missing = {f.text for f in table_figures_in(answer) if f.text in absent and not is_sum_or_difference(f, inputs)}
+    missing |= {
+        f.text
+        for f in amounts_in(answer)
+        if "," not in f.text and not is_stated(f, amounts) and not is_sum_or_difference(f, inputs)
+    }
+    return missing | {
+        f.text
+        for f in percents
+        if not is_stated(f, numbers) and not is_share_or_growth(f, inputs) and not is_sum_or_difference(f, percents)
+    }
+
+
 def figure_problems(answer: str, cited: dict[int, SourcePassage]) -> list[str]:
-    missing = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
-    problems = misplaced_figures(answer, cited, skip=missing)
-    if missing:
+    absent = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
+    problems = misplaced_figures(answer, cited, skip=absent)
+    if missing := unsupported_figures(answer, list(cited.values()), absent):
         listed = ", ".join(sorted(missing))
         fix = "Search for the passage that states each one and cite it, or remove it and anything calculated from it."
         problems.append(f"These figures are in no cited passage: {listed}. {fix}")
@@ -165,7 +242,10 @@ def validate(
     for citation in kept:
         problems += citation_problems(citation, ledger)
     found = {citation.number: find_passage(ledger, citation.chunk_id) for citation in kept}
-    problems += figure_problems(draft.answer, {number: p for number, p in found.items() if p})
+    # With no markers the citations were just dropped, so every figure would look unsourced and
+    # send the model off to search again when it only needs to add markers.
+    if not forgot_markers:
+        problems += figure_problems(draft.answer, {number: p for number, p in found.items() if p})
     if problems:
         raise GroundingError(problems)
 

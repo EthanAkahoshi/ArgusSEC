@@ -320,13 +320,53 @@ def test_wrong_column_of_the_same_row_is_a_known_limit():
     "answer",
     [
         "Income was $24,967 million [1].",
-        "Income was $24,967.5 million, 39.4% of sales [1].",
+        "Income was $24.97 billion [1].",
+        "Income was $25.0 billion, up from $14.9 billion [1].",
+        "It rose $10,090 million from $14,877 million to $24,967 million [1].",
+        "It rose $10.09 billion from $14,877 million to $24,967 million [1].",
+        "It rose 67.8% from $14,877 million to $24,967 million [1].",
+        "It rose 68% from $14.9 billion to $25.0 billion [1].",
         "It covers 2024, page 27, and 10-K items [1].",
     ],
 )
 def test_real_or_calculated_figures_pass(answer):
     source = passage()
     assert validate(draft_citing(source, answer=answer), ledger_of(source), 1).answer == answer
+
+
+@pytest.mark.parametrize(
+    ("answer", "figure"),
+    [
+        ("Income was $99.9 billion [1].", "99.9 billion"),
+        ("Income was $14.877 trillion [1].", "14.877 trillion"),
+        ("Margins were 88.8% [1].", "88.8%"),
+        ("Income was $24,967 million, 39.4% of sales [1].", "39.4%"),
+        ("It rose 90% from $14,877 million to $24,967 million [1].", "90%"),
+        ("It rose $9,000 million from $14,877 million to $24,967 million [1].", "9,000"),
+    ],
+)
+def test_figures_with_no_source_or_working_are_rejected(answer, figure):
+    source = passage()
+    assert f"in no cited passage: {figure}" in problems(draft_citing(source, answer=answer), ledger_of(source))
+
+
+def test_missing_markers_are_not_also_reported_as_unsourced_figures():
+    source = passage()
+    found = problems(draft_citing(source, answer="Income was $24,967 million."), ledger_of(source))
+    assert "no [n] markers" in found
+    assert "no cited passage" not in found
+
+
+def test_uncited_refusal_cannot_state_a_figure():
+    refusal = DraftAnswer(answer="It was $33.1 billion.", citations=[], insufficient_evidence=True)
+    assert "33.1 billion" in problems(refusal, {})
+
+
+def test_percentage_point_change_between_two_shown_percents_passes():
+    source = passage("Gross margin was 46.2% this year and 44.1% last year, in a long enough passage.")
+    quote = "Gross margin was 46.2% this year and 44.1% last year"
+    answer = "Gross margin rose 2.1% from 44.1% to 46.2% [1]."
+    assert validate(draft_citing(source, quote, answer=answer), ledger_of(source), 1).answer == answer
 
 
 def test_escaped_ampersand_in_a_chunk_matches_a_plain_quote():
