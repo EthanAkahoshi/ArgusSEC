@@ -39,7 +39,7 @@ def test_filters_only_when_given():
     assert "source_documents.fiscal_year IN (2024, 2025)" in filtered
 
 
-def test_keyword_terms_drop_standalone_numbers_but_keep_product_names():
+def test_keyword_terms_drop_years_but_keep_product_names():
     terms = keyword_terms("NVIDIA H100 demand from fiscal 2021-2025 (Microsoft 365)")
     assert terms.split() == [
         "NVIDIA",
@@ -48,7 +48,7 @@ def test_keyword_terms_drop_standalone_numbers_but_keep_product_names():
         "from",
         "-",
         "(Microsoft",
-        ")",
+        "365)",
     ]
 
 
@@ -82,6 +82,9 @@ def test_location_is_serialized_and_falls_back_to_the_section():
         ("H100 export rules", True, "H100 export rules"),
         ("Google Cloud revenue", True, "Google Cloud revenue"),
         ("fiscal 2024", True, "fiscal 2024"),
+        ("ASU 2023-07 adoption", False, "ASU 2023-07 adoption"),
+        ("Section 301 tariffs", False, "Section 301 tariffs"),
+        ("401(k) matching 2024", False, "401(k) matching"),
     ],
 )
 def test_keyword_terms_drops_words_the_filters_cover(query, by_ticker, expected):

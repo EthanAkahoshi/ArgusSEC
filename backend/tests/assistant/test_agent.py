@@ -10,7 +10,7 @@ from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.assistant import agent as agent_module
-from app.assistant.agent import OVER_BUDGET, AnswerFailed, agent, answer
+from app.assistant.agent import OVER_BUDGET, UNKNOWN_TICKER, AnswerFailed, agent, answer
 from app.retrieval import retriever
 from app.retrieval.queries import SourcePassage
 
@@ -120,11 +120,18 @@ def test_search_filters_reach_the_retriever(calls):
     assert calls == [("search", ["AMZN"], [2024])]
 
 
-def test_unknown_ticker_retries_without_touching_retrieval(calls):
+def test_unknown_ticker_lists_the_valid_ones_without_touching_retrieval(calls):
     script = Script([search(ticker="Apple")], [search(ticker="AAPL")], draft(SOURCE.chunk_id))
     run(script)
     assert calls == [("search", ["AAPL"], None)]
-    assert script.retries()
+    assert UNKNOWN_TICKER in [part.content for part in script.parts(ToolReturnPart)]
+    assert not script.retries()
+
+
+def test_company_outside_the_filings_can_be_refused_after_one_search(calls):
+    result = run(Script([search(ticker="TSLA")], REFUSAL))
+    assert result.insufficient_evidence
+    assert calls == []
 
 
 def test_read_chunk_adds_to_the_ledger(calls):

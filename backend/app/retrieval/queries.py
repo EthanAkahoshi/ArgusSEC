@@ -11,7 +11,8 @@ from app.database.models import DocumentChunk, SourceDocument
 
 # HNSW returns at most ef_search rows (default 40), which would cap candidate_k.
 HNSW_EF_SEARCH = 100
-STANDALONE_NUMBER = re.compile(r"\b\d+\b")
+# Other numbers stay, because they name things: "Section 301", "401(k)", "ASU 2023-07".
+YEAR = re.compile(r"\b(?:19|20)\d{2}\b(?!-\d{2}\b)")
 # The fiscal_years filter covers these. "Fiscal" fills the prose but never a table row, so
 # leaving it in pushes the row an analyst wants below prose that only repeats the word.
 PERIOD_WORD = re.compile(r"\b(?:fiscal|years?)\b", re.IGNORECASE)
@@ -74,9 +75,9 @@ async def semantic_search(
 
 
 def keyword_terms(query: str, filtered_by_ticker: bool = False) -> str:
-    # Standalone numbers (mostly years) swamp the ranking: every financial table repeats
-    # "2021 … 2025". Years go through the fiscal_years filter; H100-style names survive.
-    terms = PERIOD_WORD.sub(" ", STANDALONE_NUMBER.sub(" ", query))
+    # Years swamp the ranking: every financial table repeats "2021 … 2025". They go through the
+    # fiscal_years filter instead.
+    terms = PERIOD_WORD.sub(" ", YEAR.sub(" ", query))
     if filtered_by_ticker:
         terms = COMPANY_NAME.sub(" ", terms)
     # A query of only these words, such as "fiscal 2024", still needs something to search for.

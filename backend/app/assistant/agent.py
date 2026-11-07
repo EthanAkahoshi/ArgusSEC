@@ -34,7 +34,10 @@ from app.retrieval.queries import SourcePassage
 
 logger = structlog.get_logger()
 
-Ticker = Literal["AAPL", "AMZN", "GOOGL", "MSFT", "NVDA"]
+# Checked in the tool, not the schema: a rejected "TSLA" call never counts as a search, so the
+# model loops between retrying it and being told to search before refusing.
+TICKERS = ("AAPL", "AMZN", "GOOGL", "MSFT", "NVDA")
+UNKNOWN_TICKER = f"No filings for that ticker. The filings cover only {', '.join(TICKERS)}."
 
 SEARCH_K = 6
 # Soft caps: past these, tools tell the model to answer, so analysts get a partial answer.
@@ -91,20 +94,22 @@ def recorded(deps: AgentDeps, passages: list[SourcePassage]) -> str:
 async def search_filings(
     ctx: RunContext[AgentDeps],
     query: str,
-    ticker: Ticker | None = None,
+    ticker: str | None = None,
     fiscal_years: list[int] | None = None,
 ) -> str:
     """Search the filings by meaning and keywords.
 
     Args:
         query: What to look for, in plain words.
-        ticker: Limit the search to one company.
+        ticker: Limit the search to one company: AAPL, AMZN, GOOGL, MSFT or NVDA.
         fiscal_years: Limit the search to these fiscal years.
     """
     deps = ctx.deps
     if deps.searches >= MAX_SEARCHES or ctx.usage.total_tokens >= MAX_RETRIEVAL_TOKENS:
         return OVER_BUDGET
     deps.searches += 1
+    if ticker and ticker not in TICKERS:
+        return UNKNOWN_TICKER
     tickers = [ticker] if ticker else None
     passages = await retriever.search(
         deps.engine, deps.openai, query, tickers, fiscal_years, k=SEARCH_K
