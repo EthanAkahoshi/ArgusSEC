@@ -34,7 +34,8 @@ class GoldQuestion(BaseModel):
     kind: Literal["figure", "narrative", "compare", "refusal"]
     question: str
     evidence: list[Evidence] = []
-    figures: list[str] = []
+    # A list entry is one requirement with alternatives, e.g. the equity note's 95.0 or the cash flow's 94,949.
+    figures: list[str | list[str]] = []
     unit: Literal["millions", "exact"] = "exact"
     terms: list[str] = []
     should_refuse: bool = False
@@ -78,7 +79,10 @@ def figure_forms(figure: str, unit: str) -> set[str]:
 def answer_matches(question: GoldQuestion, answer: str) -> bool:
     """Every expected figure and term is present. It can't see whether they're used correctly."""
     numbers = numbers_in(answer)
-    figures_ok = all(figure_forms(f, question.unit) & numbers for f in question.figures)
+    figures_ok = all(
+        any(figure_forms(alt, question.unit) & numbers for alt in ([f] if isinstance(f, str) else f))
+        for f in question.figures
+    )
     return figures_ok and all(term.lower() in answer.lower() for term in question.terms)
 
 

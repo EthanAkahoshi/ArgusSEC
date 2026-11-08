@@ -205,7 +205,7 @@ Rules for this file:
 - **Lesson worth quoting in interviews: the noise floor.** Two runs that are identical for 163 of 168 answers scored 166 and 163. **About ±3 runs (2%) is noise** for this eval at 3 runs per question, so earlier dev differences of that size aren't real gains or losses either.
 - **Verdict:** keep. It's deterministic, costs nothing on normal questions, and fixes a confirmed failure mechanism. To prove it, add dev questions whose answer is only in the previous year's filing (subsequent events, outlook), then run them with and without the fallback.
 
-### 9. Push to 95%: round 1, three fixes from a team of agents *(built; dev run in progress)*
+### 9. Push to 95%: round 1, three fixes from a team of agents *(dev-tested: targets fixed, score flat at 52/56)*
 
 - **Goal:** 54 or more of 56 dev questions correct on all 3 runs (≥95%), in two dev runs in a row, because the noise floor is about ±3 runs. At most 4 dev runs. The held-out 49/54 isn't the target, because tuning against it would make it worthless.
 - **Baseline:** `dev-20261108-040050`, 52/56 questions on all 3 runs, 163/168 runs.
@@ -220,6 +220,34 @@ Rules for this file:
      - **Years before 2021:** these now search FY2021, whose 10-K reports earlier years as comparatives.
      - **The fallback** can no longer add a year before 2021.
 - **Not fixed:** `ref-forecast` and `ref-amzn-capex-2027` still hit the request limit (about 150k tokens) in some runs. Their searches only used years the filings cover. The agent's diagnosis: the validator's retry message ("search for the passage that states each one") sends a refusing agent back to searching. That's the candidate for round 2.
+- **Result:** `dev-20261108-065626` (commit `3ed7037`): **52/56 questions on all 3 runs, 164/168 runs**, compared with 52/56 and 163/168 before.
+  - **Every target was fixed:** `cmp-googl-cloud` 3/3, `nvda-arm` 3/3, compare 24/24, refusals 27/27. That includes `ref-future-year`, `ref-forecast` and `ref-amzn-capex-2027`, which used to loop.
+  - **4 other questions missed once each,** for 4 different reasons:
+    - `aapl-buyback-2024` answered $94,949M, the cash flow line for repurchases. That's correct for the reworded "how much did Apple spend", so the rewording made the key too narrow.
+    - `aapl-americas-2023`: the validator said "quote is too short" 4 times without showing the full row, and the run failed.
+    - `googl-employees-2024`: three FY2024 searches missed "183,323 employees", and the agent refused.
+    - `nvda-split-2021`: a 5-year search missed the FY2022 passage, and the agent said there was no July 2021 split.
+  - **Lesson:** at this level, each run's misses are mostly different questions. Fixing one cause at a time removes its misses, but the total moves only as fast as new rare failures appear. That's why the target needs two runs in a row.
+
+### 10. Push to 95%: round 2 *(in progress)*
+
+- **By doing:**
+  - **Instruction (`instructions.md`):** never say an event didn't happen or a fact doesn't exist because the passages don't show it; say the passages don't show it (`nvda-split-2021`).
+  - **Validator (agent):** when a quote is too short, suggest the full row or sentence it came from (`aapl-americas-2023`). When a refusing answer carries uncited figures, tell the model to remove them rather than search for them (the old refusal loops).
+  - **Retrieval (agent): merge the two search rankings with `RRF_K` 10 instead of 60.**
+    - **Cause, shared by both misses:** at 60, a passage near the top of one ranking but low in the other lost to passages both rankings placed in the middle. For the employees question, the passage with "183,323" ranked 2nd in one ranking and 37th in the other, and merged down to 9th–13th. Financial tables that both rankings placed around 5th–15th took its slot.
+    - **Replay of all 424 logged dev searches** (341 search/evidence pairs):
+
+      | RRF_K | Found in the top 8 | Mean reciprocal rank |
+      |---|---|---|
+      | 60 (before) | 326/341 | 0.701 |
+      | 15 | 330/341 | 0.704 |
+      | **10 (kept)** | **333/341** | **0.721** |
+      | 8 | 333/341 | 0.722 |
+
+    - **Gains and losses:** **7 passages gained, 0 lost.** 11 passages dropped 1–3 places but stayed in the top 8. Values from 8 to 12 give the same result, so 10 isn't a lucky pick.
+    - **Alternative tried:** guaranteeing each ranking's top 1–3 a place scored worse (0.68 mean reciprocal rank).
+  - **Answer key (agent):** let a figure accept alternatives, so `aapl-buyback-2024` takes either $95.0 billion (repurchased) or $94,949 million (cash spent). Both are correct.
 - **Result:** pending.
 
 ## Draft resume bullets

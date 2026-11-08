@@ -107,6 +107,22 @@ def test_compare_needs_every_figure():
     assert not answer_matches(gold, "$44.5 billion [1].")
 
 
+@pytest.mark.parametrize("text", ["$95.0 billion", "$94,949 million"])
+def test_any_alternative_meets_a_figure(text):
+    assert answer_matches(question(figures=[["95.0", "94,949"]]), f"Apple spent {text} [1].")
+
+
+@pytest.mark.parametrize("text", ["$94.9 billion", "$77,550 million"])
+def test_no_alternative_fails(text):
+    assert not answer_matches(question(figures=[["95.0", "94,949"]]), f"Apple spent {text} [1].")
+
+
+def test_plain_and_alternative_figures_are_all_required():
+    gold = question(figures=["499", ["95.0", "94,949"]])
+    assert answer_matches(gold, "It bought 499 million shares for $95.0 billion [1].")
+    assert not answer_matches(gold, "It bought shares for $95.0 billion [1].")
+
+
 def test_terms_are_required_and_case_insensitive():
     gold = question(terms=["Regulatory"])
     assert answer_matches(gold, "It ended over regulatory challenges [1].")

@@ -26,7 +26,7 @@ flowchart TD
 1. **Run both searches at once.** `hybrid_ids` runs them concurrently, each on its own database connection. Both apply the same filters.
 2. **Semantic search.** The query is embedded, then chunks are ordered by cosine distance to it.
 3. **Keyword search.** Standalone numbers are removed, because years like 2024 appear in almost every financial table and swamp the ranking. The remaining terms are stemmed and OR'd, so a chunk only needs to match some of them. `ts_rank_cd` then ranks it by how well it matches.
-4. **Fuse.** Each chunk scores `1 / (60 + rank)` per list, and the scores are added. Only rank is used, because cosine distance and `ts_rank_cd` aren't on the same scale. A chunk ranked well in both lists beats one that tops only one list.
+4. **Fuse.** Each chunk scores `1 / (10 + rank)` per list, and the scores are added. Only rank is used, because cosine distance and `ts_rank_cd` aren't on the same scale. A chunk ranked well in both lists beats one that tops only one list, but a chunk near the top of one list still beats chunks both lists only rank mid-way.
 5. **Fetch passages.** The top chunk IDs are turned into `SourcePassage` objects, keeping the fused order.
 
 Use `neighbors` afterwards to read the chunks around a result, in reading order, from the same filing.
@@ -45,7 +45,7 @@ Use `neighbors` afterwards to read the chunks around a result, in reading order,
 | ------- | ------- | ----- | ------------ |
 | `k` | 8 | `search()` argument | Passages returned after fusion |
 | `CANDIDATE_K` | 50 | `retriever.py` | Chunks each search passes to fusion. `search()` always uses this value; only `hybrid_ids()` takes a `candidate_k` argument |
-| `RRF_K` | 60 | `fusion.py` | Smoothing constant in the fusion score, from the original RRF paper. Higher values flatten the gap between top ranks |
+| `RRF_K` | 10 | `fusion.py` | Smoothing constant in the fusion score. Higher values flatten the gap between top ranks; the paper's 60 buried answers only one search ranked near the top |
 | `HNSW_EF_SEARCH` | 100 | `queries.py` | Rows the vector index scan considers. It must stay above `CANDIDATE_K`, because the pgvector default of 40 would cap results at 40 |
 | `hnsw.iterative_scan` | `strict_order` | `queries.py` | Filters run after the index scan, so the scan keeps going until enough rows survive them, while staying in exact distance order |
 | `before` / `after` | 1 / 1 | `neighbors()` arguments | Chunks to read on each side of the target chunk |

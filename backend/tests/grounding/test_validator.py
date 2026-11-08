@@ -93,6 +93,17 @@ def test_short_quote_is_rejected():
     assert "too short" in problems(draft_citing(source, "$14,877"), ledger_of(source))
 
 
+def test_short_quote_is_shown_its_full_row():
+    source = passage("| Americas | $ 162,560 | (4)% | $ 169,658 |\n| Europe | 94,294 | 1 % | 95,118 |")
+    found = problems(draft_citing(source, "$162,560", answer="Sales were $162,560 million [1]."), ledger_of(source))
+    assert 'The full text in that chunk is: "| Americas | $ 162,560 | (4)% | $ 169,658 |"' in found
+
+
+def test_short_quote_not_in_the_chunk_gets_no_full_text():
+    source = passage()
+    assert "full text" not in problems(draft_citing(source, "$99,999"), ledger_of(source))
+
+
 @pytest.mark.parametrize(
     ("content", "quote"),
     [
@@ -360,6 +371,19 @@ def test_missing_markers_are_not_also_reported_as_unsourced_figures():
 def test_uncited_refusal_cannot_state_a_figure():
     refusal = DraftAnswer(answer="It was $33.1 billion.", citations=[], insufficient_evidence=True)
     assert "33.1 billion" in problems(refusal, {})
+
+
+def test_refusal_with_an_unsourced_figure_is_told_to_remove_it_not_search():
+    answer = "FY2030 isn't filed; FY2025 revenue was $281,724 million."
+    refusal = DraftAnswer(answer=answer, citations=[], insufficient_evidence=True)
+    found = problems(refusal, {})
+    assert "281,724" in found and "remove them" in found
+    assert "Search for the passage" not in found
+
+
+def test_answer_with_an_unsourced_figure_is_still_told_to_search():
+    source = passage()
+    assert "Search for the passage" in problems(draft_citing(source, answer="Sales were $271,883 million [1]."), ledger_of(source))
 
 
 def test_percentage_point_change_between_two_shown_percents_passes():

@@ -83,13 +83,25 @@ def nearest_text(quote: str, passage: SourcePassage) -> str:
     return closest.strip()[:MAX_NEAREST_CHARS]
 
 
+def containing_text(quote: str, passage: SourcePassage) -> str | None:
+    """The passage's first sentence or row that contains a too-short quote."""
+    target = normalized(quote)
+    texts = SENTENCE_OR_LINE.split(passage.content)
+    found = next((text for text in texts if target and target in normalized(text)), None)
+    return found.strip()[:MAX_NEAREST_CHARS] if found else None
+
+
 def citation_problems(citation: Citation, ledger: dict[uuid.UUID, SourcePassage]) -> list[str]:
     label = f"Citation [{citation.number}]"
     passage = find_passage(ledger, citation.chunk_id)
     if passage is None:
         return [f"{label} cites chunk {citation.chunk_id}, which was not retrieved in this run."]
     if len(normalized(citation.quote)) < MIN_QUOTE_CHARS:
-        return [f"{label}: quote is too short; copy a full sentence or table row."]
+        short = f"{label}: quote is too short; copy a full sentence or table row."
+        # Without the full row, the model resends the same bare figure on every retry.
+        if full := containing_text(citation.quote, passage):
+            return [f'{short} The full text in that chunk is: "{full}"']
+        return [short]
     if not quote_in_passage(citation.quote, passage):
         where = f'quote "{citation.quote[:200]}" does not appear in chunk {citation.chunk_id}'
         # Not repointed automatically: the same text recurs across filings, so that could put a
@@ -214,12 +226,18 @@ def unsupported_figures(answer: str, passages: list[SourcePassage], absent: set[
     }
 
 
-def figure_problems(answer: str, cited: dict[int, SourcePassage]) -> list[str]:
+def figure_problems(answer: str, cited: dict[int, SourcePassage], refusal: bool) -> list[str]:
     absent = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
     problems = misplaced_figures(answer, cited, skip=absent)
     if missing := unsupported_figures(answer, list(cited.values()), absent):
         listed = ", ".join(sorted(missing))
         fix = "Search for the passage that states each one and cite it, or remove it and anything calculated from it."
+        # Telling a refusal to search sent the model hunting for out-of-range years until the limit.
+        if refusal:
+            fix = (
+                "This answer declares insufficient evidence, so remove them and anything calculated from them, "
+                "or cite a passage you already have that states them. Do not search again for them."
+            )
         problems.append(f"These figures are in no cited passage: {listed}. {fix}")
     return problems
 
@@ -245,7 +263,8 @@ def validate(
     # With no markers the citations were just dropped, so every figure would look unsourced and
     # send the model off to search again when it only needs to add markers.
     if not forgot_markers:
-        problems += figure_problems(draft.answer, {number: p for number, p in found.items() if p})
+        cited = {number: p for number, p in found.items() if p}
+        problems += figure_problems(draft.answer, cited, draft.insufficient_evidence)
     if problems:
         raise GroundingError(problems)
 

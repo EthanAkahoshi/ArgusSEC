@@ -1,8 +1,10 @@
 from collections import defaultdict
 from collections.abc import Hashable
 
-# Smoothing constant from the original RRF paper (Cormack et al., SIGIR 2009).
-RRF_K = 60
+# The paper's 60 (Cormack et al., SIGIR 2009) let chunks both searches rank mid-list bury one
+# that a single search ranks 2nd, and here the two rarely agree on the answer: the meaning search
+# ranks tables poorly, keyword search long prose. 10 found 7 more of 341 replayed dev searches, losing none.
+RRF_K = 10
 
 
 def reciprocal_rank_fusion[T: Hashable](
