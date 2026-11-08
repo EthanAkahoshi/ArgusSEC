@@ -45,3 +45,13 @@ def test_rank_order_is_kept():
 def test_a_year_with_no_passages_tops_up_from_the_best_of_the_rest():
     ranked = [passage(2025) for _ in range(8)]
     assert balanced(ranked, [2021, 2025], 6) == ranked[:6]
+
+
+def test_an_added_earlier_year_fills_at_most_its_extra_slots():
+    ranked = [passage(2022) for _ in range(4)] + [passage(2023) for _ in range(8)]
+    assert years(balanced(ranked, [2023], 8, extra_slots=2)) == [2022, 2022] + [2023] * 6
+
+
+def test_an_added_earlier_year_gets_nothing_without_extra_slots():
+    ranked = [passage(2022)] + [passage(2023) for _ in range(8)]
+    assert years(balanced(ranked, [2023], 8)) == [2023] * 8

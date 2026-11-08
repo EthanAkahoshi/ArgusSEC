@@ -18,6 +18,9 @@ from app.retrieval.queries import (
 CANDIDATE_K = 50
 # Chunks reserved for each requested year, so one year can't fill a multi-year search.
 PER_YEAR = 2
+# Slots an added earlier year may fill. Uncapped, neighbor filings took over half the slots
+# because 10-Ks repeat tables and text year to year (dev run dev-20261108-021000).
+EARLIER_SLOTS = 2
 
 
 async def embed_query(openai: AsyncOpenAI, query: str) -> list[float]:
@@ -55,8 +58,13 @@ async def hybrid_ids(
     return await asyncio.gather(semantic(), keyword())
 
 
-def balanced(passages: list[SourcePassage], fiscal_years: list[int], k: int) -> list[SourcePassage]:
-    """The best PER_YEAR passages of each year, topped up to k, in rank order."""
+def balanced(
+    passages: list[SourcePassage], fiscal_years: list[int], k: int, extra_slots: int = 0
+) -> list[SourcePassage]:
+    """The best PER_YEAR passages of each requested year, topped up to k in rank order.
+
+    Passages from years outside fiscal_years (an added earlier year) fill at most extra_slots.
+    """
     quota = dict.fromkeys(fiscal_years, PER_YEAR)
     keep = []
     for passage in passages:
@@ -64,7 +72,15 @@ def balanced(passages: list[SourcePassage], fiscal_years: list[int], k: int) -> 
             quota[passage.fiscal_year] -= 1
             keep.append(passage.chunk_id)
     spare = max(k - len(keep), 0)
-    keep += [p.chunk_id for p in passages if p.chunk_id not in keep][:spare]
+    for passage in passages:
+        if spare == 0:
+            break
+        extra = passage.fiscal_year not in fiscal_years
+        if passage.chunk_id in keep or (extra and extra_slots == 0):
+            continue
+        keep.append(passage.chunk_id)
+        spare -= 1
+        extra_slots -= extra
     return [passage for passage in passages if passage.chunk_id in keep]
 
 
@@ -75,17 +91,20 @@ async def search(
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
     k: int = 8,
+    earlier_years: list[int] | None = None,
 ) -> list[SourcePassage]:
+    searched = sorted({*(fiscal_years or []), *(earlier_years or [])}) or None
     semantic_ids, keyword_ids = await hybrid_ids(
-        engine, openai, query, tickers, fiscal_years
+        engine, openai, query, tickers, searched
     )
     fused = [
         chunk_id for chunk_id, _ in reciprocal_rank_fusion([semantic_ids, keyword_ids])
     ]
-    multi_year = len(set(fiscal_years or [])) > 1
+    multi_year = len(searched or []) > 1
     async with engine.connect() as connection:
         passages = await fetch_passages(connection, fused if multi_year else fused[:k])
-    return balanced(passages, fiscal_years, k) if multi_year else passages
+    extra = EARLIER_SLOTS * len(set(earlier_years or []) - set(fiscal_years or []))
+    return balanced(passages, fiscal_years, k, extra) if multi_year else passages
 
 
 async def neighbors(

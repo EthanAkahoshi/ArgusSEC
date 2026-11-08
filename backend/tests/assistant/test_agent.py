@@ -86,8 +86,8 @@ def calls(monkeypatch):
     """Fake retrieval: records each call and returns SOURCE."""
     made = []
 
-    async def fake_search(engine, openai, query, tickers, fiscal_years, k):
-        made.append(("search", tickers, fiscal_years))
+    async def fake_search(engine, openai, query, tickers, fiscal_years, k, earlier_years=None):
+        made.append(("search", tickers, fiscal_years) + ((earlier_years,) if earlier_years else ()))
         return [SOURCE]
 
     async def fake_neighbors(engine, chunk_id, before, after):
@@ -118,6 +118,21 @@ def test_tool_output_keeps_content_unmodified_and_names_the_location(calls):
 def test_search_filters_reach_the_retriever(calls):
     run(Script([search(ticker="AMZN", fiscal_years=[2024])], draft(SOURCE.chunk_id)))
     assert calls == [("search", ["AMZN"], [2024])]
+
+
+def test_repeat_search_of_the_same_year_adds_the_year_before(calls):
+    again = search(ticker="GOOGL", fiscal_years=[2023])
+    script = Script([again], [search(ticker="GOOGL", fiscal_years=[2023])], draft(SOURCE.chunk_id))
+    run(script)
+    assert calls == [("search", ["GOOGL"], [2023]), ("search", ["GOOGL"], [2023], [2022])]
+    assert "FY2022 was searched too" in script.parts(ToolReturnPart)[1].content
+
+
+def test_a_different_company_or_year_is_not_a_repeat(calls):
+    first = search(ticker="GOOGL", fiscal_years=[2023])
+    script = Script([first], [search(ticker="MSFT", fiscal_years=[2023])], [search(ticker="GOOGL", fiscal_years=[2024])], draft(SOURCE.chunk_id))
+    run(script)
+    assert all(len(call) == 3 for call in calls)
 
 
 def test_unknown_ticker_lists_the_valid_ones_without_touching_retrieval(calls):

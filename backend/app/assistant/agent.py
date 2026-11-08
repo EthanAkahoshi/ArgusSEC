@@ -48,6 +48,10 @@ MAX_READS = 6
 # the hard token cap is kept for drafting and citation retries.
 MAX_RETRIEVAL_TOKENS = 150_000
 OVER_BUDGET = "Retrieval budget used. Answer from what you have and say what wasn't covered."
+EARLIER_NOTE = (
+    "Repeat search, so FY{year} was searched too: events are often first reported in the "
+    "previous year's filing. Check each passage's fiscal year."
+)
 # Hard caps for a run that ignores the soft ones.
 LIMITS = UsageLimits(request_limit=10, tool_calls_limit=24, total_tokens_limit=400_000)
 # Reasoning tokens count against this too, so it sits above the longest expected answer.
@@ -112,10 +116,27 @@ async def search_filings(
     if ticker and ticker not in TICKERS:
         return UNKNOWN_TICKER
     tickers = [ticker] if ticker else None
+    earlier = repeat_search_fallback(deps, ticker, fiscal_years)
     passages = await retriever.search(
-        deps.engine, deps.openai, query, tickers, fiscal_years, k=SEARCH_K
+        deps.engine, deps.openai, query, tickers, fiscal_years, k=SEARCH_K, earlier_years=earlier
     )
+    if earlier and passages:
+        return f"{EARLIER_NOTE.format(year=earlier[0])}\n\n{recorded(deps, passages)}"
     return recorded(deps, passages)
+
+
+def repeat_search_fallback(deps: AgentDeps, ticker: str | None, fiscal_years: list[int] | None) -> list[int] | None:
+    """On a repeat search of the same company and years, also search the year before them.
+
+    The agent re-searching a year means the first search missed. Events are often first reported
+    in the previous year's 10-K, as a subsequent event or outlook (googl-layoff in the test run).
+    """
+    if not fiscal_years:
+        return None
+    key = (ticker, tuple(sorted(set(fiscal_years))))
+    repeat = key in deps.searched
+    deps.searched.add(key)
+    return [min(fiscal_years) - 1] if repeat else None
 
 
 @agent.tool

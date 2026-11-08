@@ -14,4 +14,6 @@ class AgentDeps:
     # Every passage a tool returned this run. Grounding checks citations against it.
     ledger: dict[uuid.UUID, SourcePassage] = field(default_factory=dict)
     searches: int = 0
+    # (ticker, years) already searched. A repeat means the first search didn't find it.
+    searched: set[tuple[str | None, tuple[int, ...]]] = field(default_factory=set)
     reads: int = 0
