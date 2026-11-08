@@ -326,6 +326,28 @@ Rules for this file:
 - **Interview angle:** a second held-out set exposed overfitting the dev set alone would have hidden. Lead with the held-out numbers. The dev push is evidence of debugging method, not of a higher accuracy.
 - **Not tuned on:** these 45 questions are now spent like the first set. Fixes for these kinds of error have to be found and tested on dev questions of the same type.
 
+### 13. BM25 keyword ranking *(tried and rejected by the pre-registered replay gate)*
+
+- **Why:** keyword search ranks with Postgres `ts_rank_cd`, which gives every word the same weight however common it is, so the right table row can lose to prose (entry 7). BM25 weights rare words more.
+- **By doing:** a planning agent, then two build agents in parallel on branch `bm25`, each owning separate files.
+  - Lucene BM25 with k1 = 1.2 and b = 0.75, fixed in advance with no tuning on dev. It is scored in Python from term counts read from the stored tsvectors, so no schema change was needed. Corpus statistics come from `ts_stat` (4,365 chunks, average length 177 words) and are cached per process.
+  - Two versions: A keeps the exact-phrase and all-words tiers above BM25; B ranks by BM25 alone.
+  - The rule, set before any results: adopt only if the replay finds at least as many expected passages with **zero lost**, then pass a full dev run.
+- **Measured by:** an offline replay of all 774 logged searches (316 unique) from 5 dev run files since `dev-20261108-040050`, counting expected passages in the top 8 (`backend/evals/scratch/replay_bm25_output.txt` on branch `bm25`).
+
+  | Version | Found | MRR | Gained | Lost | Keyword search ms (median / max) |
+  |---|---|---|---|---|---|
+  | current | 836/849 | 0.730 | | | 72 / 97 |
+  | A (tiers + BM25) | 842/849 | 0.752 | +7 | −1 | 91 / 234 |
+  | B (BM25 only) | 838/849 | 0.759 | +9 | −7 | 93 / 232 |
+
+- **Result: neither version passes, so no paid dev run was made.**
+  - A lost one `nvda-split-2021` passage, which ranked 6th today.
+  - B lost six `cmp-nvda-gaming` passages, which ranked 8th today, plus that same `nvda-split-2021` passage.
+  - The branch stays unmerged as a record (`75272e0`).
+- **What it showed:** the idea behind the experiment was wrong. In this corpus "additions" isn't rare: it appears in 1,334 of 4,365 chunks, against 685 for "property" and 465 for "equipment". So BM25 can't solve entry 7's case by weighting rare words. A's gains (`googl-employees-2024`, `cmp-nvda-gaming`) are real but small, and dropping the tiers (B) loses table rows, as the plan warned length normalization might.
+- **Interview angle:** a promising change (+7 passages, MRR 0.730 → 0.752) was turned down by a rule written before the results, and the replay also showed that the reason for trying it didn't hold in this corpus.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
