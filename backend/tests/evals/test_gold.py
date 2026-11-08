@@ -51,9 +51,9 @@ def question(**fields) -> GoldQuestion:
 
 def test_gold_file_is_well_formed():
     questions = load_gold()
-    assert len(questions) == 80
-    assert len({q.id for q in questions}) == 80
-    assert Counter(q.kind for q in questions) == {"figure": 35, "narrative": 22, "compare": 11, "refusal": 12}
+    assert len(questions) == 110
+    assert len({q.id for q in questions}) == 110
+    assert Counter(q.kind for q in questions) == {"figure": 47, "narrative": 30, "compare": 16, "refusal": 17}
     for q in questions:
         assert q.should_refuse == (q.kind == "refusal")
         assert q.should_refuse or (q.evidence and (q.figures or q.terms))
