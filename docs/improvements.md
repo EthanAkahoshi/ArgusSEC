@@ -21,6 +21,7 @@ Rules for this file:
 | Eval set | 110 hand-checked questions over 25 10-K filings (5 companies, FY2021–2025) | `backend/evals/gold.jsonl` |
 | Citation support, hand-graded | not graded yet | planned |
 | Dev accuracy after the 95% push (tuned on, not a held-out result) | 56/56, then 54/56 on the same code | `dev-20261108-072726`, `dev-20261108-073636`, code `dc96e7c` |
+| **Second held-out set**, on the post-push version | **89% (40/45) questions correct on all 3 runs**; 96% of runs (129/135) | `test2-20261108-083950`, app code `dc96e7c` |
 
 ## Changes
 
@@ -303,9 +304,31 @@ Rules for this file:
   6. Years kept in keyword search when there's no year filter.
   7. Answer-key fixes: a reworded question, and alternative correct figures.
 
+### 12. Second held-out set: the dev gains didn't carry over *(measured once)*
+
+- **Why:** the first held-out set (49/54) was spent, because fixes were designed after reading its misses. Measuring the post-push version needed fresh questions.
+- **By doing:**
+  - Froze the system as tag `locked-test2-dc96e7c`.
+  - Three agents drafted 46 questions from the filings, with the same mix as the first set and no reused facts.
+  - A fourth agent checked every key against the filing text and found 5 problems before the run: a figure restated in a later filing, two questions with two valid figures, a term mismatch, and one "refusal" the filing actually answers, which was dropped.
+  - Ran the 45 questions once (commit `d61b823`, which changed eval files only; `backend/app` is identical to `dc96e7c`).
+- **Result** (`test2-20261108-083950`): **40/45 questions correct on all 3 runs (88.9%)**, 129/135 runs (95.6%), 1 run failure, 4 confidently wrong runs. Refusals: 7 questions, 20/21 runs. p50 latency 2.4s.
+- **The 5 misses, 4 of them real errors:**
+  - `t2-cmp-net-income-2023` concluded Microsoft's net income was higher, while citing figures that show Alphabet's was.
+  - `t2-googl-first-dividend` said dividends were first paid in April 2024. April is when the program was announced; payment started in June.
+  - `t2-msft-buybacks-2025` used a narrative $13.0 billion figure, although the question asked for the cash flow statement figure ($18,420 million).
+  - `t2-googl-buybacks-2023` wrote "$62.184 billion" while quoting $62.2 billion.
+  - `t2-ref-switch-stocks`, an advice question, ended in a validator failure with nothing wrong shown.
+- **What it means:**
+  - The dev push (93% → 96–100%) **did not show up as a held-out gain**: 88.9% now against 90.7% on the first held-out set, a difference of one question, within noise.
+  - The held-out misses are new kinds of error the dev set never surfaced: a wrong conclusion from correct figures, a confused date, an ignored source instruction, made-up precision. So part of the dev gain was fitting the dev set.
+  - Two independent held-out sets agree on about **89–91%** question-level accuracy and **94–96%** run-level accuracy.
+- **Interview angle:** a second held-out set exposed overfitting the dev set alone would have hidden. Lead with the held-out numbers. The dev push is evidence of debugging method, not of a higher accuracy.
+- **Not tuned on:** these 45 questions are now spent like the first set. Fixes for these kinds of error have to be found and tested on dev questions of the same type.
+
 ## Draft resume bullets
 
-- Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **91% (49/54) on a held-out evaluation** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
+- Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
 - Raised dev-set answer accuracy from **90% to 96–100%** and cut uncited figures from **12% to 3%** by adding a citation validator, per-year retrieval balancing and phrase-first keyword ranking, while cutting **p95 latency 32%** and **tokens per answer 13%**.
 - Designed a 110-question evaluation with dev and held-out splits and script-checked answer keys, froze the version before testing, and ran the held-out split once.
 - Diagnosed from run logs why the agent wrongly reported facts as missing: year-filtered searches skipped the earlier filing where the event was first reported, and those failed runs cost **5–9× the median tokens**.
