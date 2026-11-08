@@ -347,6 +347,17 @@ Rules for this file:
   - The branch stays unmerged as a record (`75272e0`).
 - **What it showed:** the idea behind the experiment was wrong. In this corpus "additions" isn't rare: it appears in 1,334 of 4,365 chunks, against 685 for "property" and 465 for "equipment". So BM25 can't solve entry 7's case by weighting rare words. A's gains (`googl-employees-2024`, `cmp-nvda-gaming`) are real but small, and dropping the tiers (B) loses table rows, as the plan warned length normalization might.
 - **Interview angle:** a promising change (+7 passages, MRR 0.730 → 0.752) was turned down by a rule written before the results, and the replay also showed that the reason for trying it didn't hold in this corpus.
+- **Follow-up, decided after seeing the replay:** the user asked for the paid dev run on A anyway, to see whether answer accuracy changes. A was wired into the retriever (`94ec744` on `bm25`) and run once (`dev-20261108-235034`).
+
+  | Run | Runs correct | Questions right on all 3 | Failures | Median input tokens | Mean | Max |
+  |---|---|---|---|---|---|---|
+  | baseline `dev-20261108-072726` | 168/168 | 56/56 | 0 | 7,666 | 11,226 | 119,911 |
+  | baseline `dev-20261108-073636` | 166/168 | 54/56 | 0 | 7,661 | 11,927 | 189,577 |
+  | BM25 A `dev-20261108-235034` | 168/168 | 56/56 | 0 | 7,630 | 10,253 | 78,849 |
+
+  - A passes rule (b): 56/56 on all 3 runs, 0 failures, median tokens −0.4%.
+  - **It is not an accuracy gain.** It ties the best baseline run, and the +2 runs over `073636` is within the ±3 noise floor. The two questions `073636` missed (`aapl-buyback-2024`, `cmp-googl-cloud`) are ones where A changed no retrieval in the replay, so the difference is run-to-run variation. Lower mean and maximum tokens come from fewer long refusal loops, which also vary from run to run.
+  - **Status:** A failed rule (a) and passed rule (b). Whether to adopt it is the user's call; it stays unmerged until then.
 
 ## Draft resume bullets
 
