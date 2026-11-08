@@ -240,7 +240,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--split", choices=["dev", "test", "test2"], default="dev")
     parser.add_argument("--runs", type=int, default=1, help="times to ask each question")
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--yes", action="store_true", help="confirm the cost")

@@ -68,7 +68,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--split", choices=["dev", "test", "all"], default="dev")
+    parser.add_argument("--split", choices=["dev", "test", "test2", "all"], default="dev")
     args = parser.parse_args()
 
     questions = [q for q in load_gold(args.split) if q.evidence]

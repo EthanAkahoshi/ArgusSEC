@@ -30,7 +30,9 @@ class Evidence(BaseModel):
 
 class GoldQuestion(BaseModel):
     id: str
-    split: Literal["dev", "test"]
+    # test2: a second held-out set, written after the first was spent, for the version tagged
+    # locked-test2-dc96e7c.
+    split: Literal["dev", "test", "test2"]
     kind: Literal["figure", "narrative", "compare", "refusal"]
     question: str
     evidence: list[Evidence] = []
