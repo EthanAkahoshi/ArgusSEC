@@ -8,9 +8,9 @@ from app.config import settings
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.retrieval.queries import (
     SourcePassage,
+    bm25_keyword_search,
     fetch_neighbors,
     fetch_passages,
-    keyword_search,
     semantic_search,
 )
 
@@ -51,7 +51,7 @@ async def hybrid_ids(
 
     async def keyword() -> list[uuid.UUID]:
         async with engine.connect() as connection:
-            return await keyword_search(
+            return await bm25_keyword_search(
                 connection, query, candidate_k, tickers, fiscal_years
             )
 
