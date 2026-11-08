@@ -178,7 +178,7 @@ Rules for this file:
 - **What it led to:** 8 slots (entry 5) as a safety margin, the labeling rule (entry 6) for when the row is missed, and a proposed fix not built yet: keep passages containing every query word on top through the combining step, capped at 3 of 8 places.
 - **Interview angle:** tracing a wrong answer back to its cause, from the answer to the citation to the ranking to the scoring of each search.
 
-### 8. Previous-year fallback on a repeat search *(built; dev run in progress)*
+### 8. Previous-year fallback on a repeat search *(dev-tested; neutral on dev, kept)*
 
 - **Problem:** `googl-layoff` (held-out test) failed in all 3 runs. "Approximately 12,000 roles" is only in the FY2022 10-K, filed a month after the January 2023 announcement, as a subsequent event. The agent searched FY2023 only, 3 to 5 times per run, then said the filings don't give the number. Those runs used 32k–55k input tokens against a 6.4k median. 8 slots can't fix it, because the year filter excludes FY2022 entirely.
 - **By doing** (commit `c86a6a5`, branch `prior-year-fallback`):
@@ -189,7 +189,21 @@ Rules for this file:
 - **Mechanism check** (diagnostic only: `googl-layoff` is a test question, so it can't count as a held-out gain): replaying the agent's logged searches through the new code, "12,000 roles" now ranks 1st to 3rd on the second search in all 3 runs. Before, it was never returned.
 - **Expected cost:** none on first searches. Only questions that already re-search pay for it, and today those are the ones that loop.
 - **Risk:** on a repeat search, 2 slots go to the previous year's filing, whose comparison columns could pull in a wrong-year figure.
-- **Result:** dev run `dev-20261108-040050` is in progress. It will be compared with the labeling-rule run (`dev-20261108-035228`), which is the same code without the fallback.
+- **Result:** dev run `dev-20261108-040050`, compared with the labeling-rule run (`dev-20261108-035228`), which is the same code without the fallback:
+
+  | | Labeling rule | + fallback |
+  |---|---|---|
+  | Runs correct | 166/168 | 163/168 |
+  | Questions correct on all 3 runs | 54/56 | 52/56 |
+  | Runs with a repeat search, where the fallback can fire | 13 (12 correct) | 13 (12 correct) |
+  | Median input tokens per answer | 7,457 | 7,464 (flat) |
+  | Latency p50 / p95 | 2.5s / 4.9s | 2.5s / 5.9s |
+
+  - **The drop isn't the fallback.** 4 of the 5 misses had no repeat search, so they ran exactly the same code as the labeling run: `cmp-googl-cloud` ×2 gave only the change, `aapl-buyback-2024` answered in shares, and `nvda-arm` flagged a correct answer as incomplete. The fifth, `ref-future-year` (a refusal question about fiscal 2030), repeated its FY2025 search 4 times and ended in a validator failure. Nothing wrong was shown, and the same question failed this way at 6 slots too.
+  - **No cost:** median tokens are flat, because the fallback only adds passages on repeat searches.
+  - **No measurable benefit on dev either,** because no dev question needs a previous-year filing any more. The one that did, `nvda-split-2021`, was already fixed by 8 slots. The only evidence of benefit is the mechanism replay above, on a test question.
+- **Lesson worth quoting in interviews: the noise floor.** Two runs that are identical for 163 of 168 answers scored 166 and 163. **About ±3 runs (2%) is noise** for this eval at 3 runs per question, so earlier dev differences of that size aren't real gains or losses either.
+- **Verdict:** keep. It's deterministic, costs nothing on normal questions, and fixes a confirmed failure mechanism. To prove it, add dev questions whose answer is only in the previous year's filing (subsequent events, outlook), then run them with and without the fallback.
 
 ## Draft resume bullets
 

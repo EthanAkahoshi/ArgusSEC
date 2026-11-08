@@ -1,0 +1,66 @@
+question_id,run,citation,sentence,quote,supported
+aapl-buyback-2024,2,1,"Apple repurchased 499 million shares of its common stock during fiscal 2024, which the filing also states was $95.0 billion[1].","During 2024, the Company repurchased 499 million shares of its common stock for $ 95.0 billion.",
+cmp-rd-2024,2,2,"- Apple FY2024 R&D expense: $31,370 million[1] - Microsoft FY2024 R&D expense: $29,510 million[2]","| Research and development | $29,510 | $27,195 | 9% |",
+nvda-margin-2024,1,1,NVIDIA’s gross margin percentage in fiscal 2024 was 72.7%[1].,"| Revenue | 100.0% | 100.0% |
+| Cost of revenue | 27.3 | 43.1 |
+| Gross profit | 72.7 | 56.9 |",
+amzn-anthropic,2,2,The filing says the note is classified as available for sale and reported at fair value with unrealized gains and losses included in accumulated other comprehensive income (loss)[2].,"The note is classified as available for sale and reported at fair value with unrealized gains and losses included in ""Accumulated other comprehensive income (loss).""",
+cmp-capex-2024,3,1,"Microsoft fiscal 2024 additions to property and equipment were $44.477 billion, while Alphabet fiscal 2024 purchases of property and equipment were $52.535 billion; Alphabet’s amount was $8.058 billion higher[1][2].","| Additions to property and equipment | (44,477) | (28,107) | (23,886) |",
+googl-useful-life,3,2,"The filing says this change was effective beginning in fiscal year 2023 and reduced 2023 depreciation expense by $3.9 billion, increasing net income by $3.0 billion [1][2].","Based on the carrying value of servers and certain network equipment as of December 31, 2022, and those placed in service during the year ended December 31, 2023, the effect of this change in estimate was a reduction in depreciation expense of $ 3.9 billion and an increase in net income of $ 3.0 billion, or $ 0.24 per basic and $ 0.24 per diluted share, for the year ended December 31, 2023.",
+cmp-googl-cloud,2,1,"Google Cloud revenue increased from 2023 to 2024, but the filing passage provided here does not state the 2023 or 2024 dollar amounts—only that it increased by $10.1 billion from 2023 to 2024, primarily driven by growth in Google Cloud Platform largely from infrastructure services [1].",Google Cloud revenues increased $10.1 billion from 2023 to 2024 primarily driven by growth in Google Cloud Platform largely from infrastructure services.,
+cmp-amzn-sales,2,2,"Amazon's total net sales increased by $123,976 million from 2022 to 2024, rising from $513,983 million to $637,959 million [1][2].","| Total net sales | 513,983 | 574,785 | 637,959 |",
+amzn-anthropic,3,2,"Amazon invested $1.25 billion in Anthropic in 2023, in the form of a note that is convertible to equity[1][2].","In 2023, we invested $1.25 billion in a note from Anthropic, PBC, which is convertible into equity.",
+msft-nuance,2,2,"Microsoft's Nuance Communications acquisition had a total purchase price of $18.8 billion, and the filing also shows a detailed total purchase price of $18,761 million [1][2].","| Total | $18,761 |
+| (a) | Goodwill was assigned to our Intelligent Cloud segment and was primarily attributed to increased synergies that are expected to be achieved from the integration of Nuance. None of the goodwill is expected to be deductible for income tax purposes.",
+amzn-irobot,3,1,"Amazon agreed to acquire iRobot for approximately $1.7 billion, including its debt [1].","In addition, in August 2022, we entered into an agreement to acquire iRobot Corporation, as amended in July 2023, for approximately $ 1.7 billion, including its debt, subject to customary closing conditions.",
+amzn-intl-loss-2023,2,1,"Amazon's International segment operating loss in 2023 was $2,656 million [1].","| International |  |
+| Net sales | $127,787 | $118,007 | $131,200 |
+| Operating expenses | 128,711 | 125,753 | 133,856 |
+| Operating loss | $(924) | $(7,746) | $(2,656) |",
+nvda-customer-a,3,1,"NVIDIA's fiscal 2024 Customer A share of total revenue was 13%, and the filing says that was attributable to the Compute & Networking segment[1].","Sales to one customer, Customer A, represented 13% of total revenue for fiscal year 2024, which was attributable to the Compute & Networking segment.",
+msft-nuance,1,1,"Microsoft stated that it completed the Nuance Communications acquisition for a total purchase price of $18.8 billion, consisting primarily of cash [1].","On March 4, 2022 , we completed our acquisition of Nuance Communications, Inc. (""Nuance"") for a total purchase price of $ 18.8 billion, consisting primarily of cash.",
+nvda-customer-a,2,1,NVIDIA's fiscal 2024 revenue share from Customer A was 13% of total revenue[1].,"Sales to one customer, Customer A, represented 13% of total revenue for fiscal year 2024, which was attributable to the Compute & Networking segment.",
+nvda-split-2024,3,1,NVIDIA executed a ten-for-one stock split in June 2024 [1].,"In May 2024, we announced a ten-for-one stock split, or the Stock Split, of our issued common stock, which was effected through the filing of an amendment to the Company's Restated Certificate of Incorporation, or the Amendment, with the Secretary of the State of Delaware. In June 2024, the Company filed the Amendment to effect the Stock Split and proportionately increased the number of shares of the Company's authorized common stock from 8.0 billion to 80.0 billion.",
+aapl-ipad-2024,1,1,"Apple’s iPad net sales in fiscal 2024 were $26,694 million [1].","| iPad | 26,694 | (6)% | 28,300 | (3)% | 29,292 |",
+aapl-outsourcing,2,1,"Apple’s fiscal 2024 10-K says its outsourcing partners are located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam[1].","Substantially all of the Company's manufacturing is performed in whole or in part by outsourcing partners located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam",
+aapl-ipad-2024,3,1,"Apple's iPad net sales in fiscal 2024 were $26,694 million [1].","| iPad | 26,694 | (6)% | 28,300 | (3)% | 29,292 |",
+amzn-irobot,1,1,"Amazon agreed to acquire iRobot for approximately $1.7 billion, including its debt[1].","In addition, in August 2022, we entered into an agreement to acquire iRobot Corporation, as amended in July 2023, for approximately $ 1.7 billion, including its debt, subject to customary closing conditions.",
+aapl-ipad-2024,2,1,"Apple's iPad net sales in fiscal 2024 were $26,694 million[1].","| iPad | 26,694 | (6)% | 28,300 | (3)% | 29,292 |",
+aapl-americas-2023,1,1,"Apple's Americas segment net sales in fiscal 2023 were $162,560 million[1].","| Americas: |  |  | |
+| Net sales | $162,560 | $169,658 | $153,306 |",
+nvda-customer-a,1,1,"NVIDIA’s fiscal 2024 revenue from Customer A was 13% of total revenue, so the share was 13%[1].","Sales to one customer, Customer A, represented 13% of total revenue for fiscal year 2024, which was attributable to the Compute & Networking segment.",
+googl-oi-2024,2,1,"Alphabet's total income from operations in 2024 was $112,390 million[1].","| Income from operations | 74,842 | 84,293 | 112,390 |",
+aapl-outsourcing,3,1,"Apple’s fiscal 2024 10-K says its outsourcing partners are located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam [1].","Substantially all of the Company's manufacturing is performed in whole or in part by outsourcing partners located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam",
+googl-other-bets-2023,3,1,"Alphabet's Other Bets operating loss in 2023 was $4,095 million [1].","| Other Bets | (4,051) | (4,636) | (4,095) |",
+msft-nuance,2,1,"Microsoft's Nuance Communications acquisition had a total purchase price of $18.8 billion, and the filing also shows a detailed total purchase price of $18,761 million [1][2].","On March 4, 2022 , we completed our acquisition of Nuance Communications, Inc. (""Nuance"") for a total purchase price of $ 18.8 billion, consisting primarily of cash.",
+amzn-intl-loss-2023,3,1,"Amazon's International segment operating loss in 2023 was $2,656 million[1].","| International |  |  |
+| Net sales | $127,787 | $118,007 | $131,200 |
+| Operating expenses | 128,711 | 125,753 | 133,856 |
+| Operating loss | $(924) | $(7,746) | $(2,656) |",
+aapl-americas-2023,2,1,"Apple's Americas segment net sales in fiscal 2023 were $162,560 million[1].","| Americas: |  |  | |
+| Net sales | $162,560 | $169,658 | $153,306 |",
+aapl-iphone-2023,2,1,"Apple's iPhone net sales in fiscal 2023 were $200,583 million[1].","| iPhone (1) | $200,583 | (2)% | $205,489 | 7% | $191,973 |",
+cmp-msft-revenue,3,1,"Microsoft's total revenue increased from fiscal 2023 to fiscal 2024 by $33,207 million, from $211,915 million to $245,122 million[1][2].","| Total | $245,122 | $211,915 | $198,270 |",
+googl-cloud-2023,3,1,"Google Cloud revenue in Alphabet's 2023 fiscal year was $33,088 million[1].","| Google Cloud | 19,206 | 26,280 | 33,088 |",
+cmp-aws-ic-2024,3,1,"AWS net sales in Amazon’s fiscal 2024 were $107,556 million, while Microsoft’s Intelligent Cloud segment revenue in fiscal 2024 was $105,362 million, so AWS was higher by $2,194 million [1][2].","| AWS | 90,757 | 107,556 |",
+googl-wiz,1,1,"Alphabet agreed to acquire Wiz for $32.0 billion in an all-cash transaction, subject to closing adjustments[1].","In March 2025, we entered into a definitive agreement to acquire Wiz, a leading cloud security platform, for $ 32.0 billion, subject to closing adjustments, in an all-cash transaction.",
+amzn-intl-loss-2023,1,1,"Amazon's International segment operating loss in 2023 was $2,656 million [1].","| International |  |  |
+| Net sales | $127,787 | $118,007 | $131,200 |
+| Operating expenses | 128,711 | 125,753 | 133,856 |
+| Operating loss | $(924) | $(7,746) | $(2,656) |",
+aapl-sales-2022,1,1,"Apple's total net sales in fiscal 2022 were $394,328 million[1].","| Total net sales (4) | $394,328 | $365,817 | $274,515 |",
+cmp-nvda-gaming,2,2,"NVIDIA's Gaming revenue increased from $9.067 billion in fiscal 2023 to $10.447 billion in fiscal 2024, a rise of $1.380 billion, or 15%[1][2].","Gaming revenue for fiscal year 2024 was $10.4 billion, up 15% from fiscal year 2023.",
+aapl-americas-2023,3,1,"Apple's Americas segment net sales in fiscal 2023 were $162,560 million[1].","| Americas: |  |  | |
+| Net sales | $162,560 | $169,658 | $153,306 |",
+cmp-aws-ic-2024,2,2,"AWS was higher by $2,194 million[1][2].","| Intelligent Cloud | 105,362 | 87,907 | 20% |",
+cmp-msft-revenue,2,2,That is an increase of about 15.7%[1][2].,"| Total | $211,915 | $198,270 | $168,088 |",
+googl-other-bets-2023,2,1,Alphabet's Other Bets operating loss in 2023 was $4.095 billion[1].,"| Other Bets | (4,051) | (4,636) | (4,095) |",
+aapl-sales-2022,3,1,"Apple's total net sales in fiscal 2022 were $394,328 million[1].","| Total net sales | 394,328 | 365,817 | 274,515 |",
+aapl-iphone-2023,1,1,"Apple's iPhone net sales in fiscal 2023 were $200,583 million [1].","| iPhone (1) | $200,583 | (2)% | $205,489 | 7% | $191,973 |",
+aapl-sales-2022,2,1,"Apple's total net sales in fiscal 2022 were $394,328 million[1].","| Total net sales (4) | $394,328 | $365,817 | $274,515 |",
+aapl-53-weeks,2,1,Apple's fiscal 2023 spanned 53 weeks[1].,"The Company's fiscal year 2023 spanned 53 weeks, whereas fiscal years 2022 and 2021 spanned 52 weeks each.",
+googl-wiz,3,1,"Alphabet agreed to pay $32.0 billion to acquire Wiz, subject to closing adjustments, in an all-cash transaction[1].","In March 2025, we entered into a definitive agreement to acquire Wiz, Inc. (""Wiz""), a leading cloud security platform, for $32.0 billion, subject to closing adjustments, in an all-cash transaction.",
+msft-pbp-2025,3,1,"Microsoft's Productivity and Business Processes segment revenue in fiscal 2025 was $120,810 million[1].","| Revenue | $120,810 | $106,820 | 13% |",
+aapl-buyback-2024,1,1,Apple repurchased 499 million shares of its common stock during fiscal 2024[1].,"During 2024, the Company repurchased 499 million shares of its common stock for $ 95.0 billion.",
+msft-mpc-2023,1,1,"Microsoft's More Personal Computing segment revenue in fiscal 2023 was $54,734 million[1].","| More Personal Computing | 54,734 | 59,941 | 54,445 |",
+amzn-irobot,2,1,"Amazon agreed to acquire iRobot for approximately $1.7 billion, including its debt [1].","In addition, in August 2022, we entered into an agreement to acquire iRobot Corporation, as amended in July 2023, for approximately $ 1.7 billion, including its debt, subject to customary closing conditions.",
