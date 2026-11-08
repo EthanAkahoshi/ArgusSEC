@@ -155,6 +155,42 @@ Rules for this file:
   - **Mean tokens and p95 fell,** mostly because fewer runs looped; the median didn't move. That's probably variance, so not an efficiency claim.
 - **Verdict:** keep. No measurable cost, and it removes the mislabelling that produced the $48.1 billion answer.
 
+### 7. Diagnosed why the right table ranked 5th *(analysis, no code change)*
+
+- **Question:** in the Microsoft capex search ("additions to property and equipment", FY2024), why did the cash flow statement holding 44,477 rank only 5th of 6, behind fair-value and lease passages?
+- **Measured by:** each passage's position in the two rankings that get combined, plus the words each passage actually contains:
+
+  | Final | Passage | Meaning rank | Keyword rank | Contains "additions" |
+  |---|---|---|---|---|
+  | 1 | Level 3 fair-value inputs | 1 | 4 | no |
+  | 2 | Property and equipment note (balances) | 5 | 6 | no |
+  | 3 | Lease right-of-use assets | 3 | 13 | only "additionally" |
+  | 4 | Lease balance sheet details | 6 | 11 | no |
+  | **5** | **Cash flow statement (44,477)** | **20** | **3** | **yes, exact phrase** |
+  | 6 | Balance sheet | 2 | 23 | no |
+
+- **Findings:**
+  - **Meaning-based search can't read tables.** A table of about 40 numbers has no clear topic, so the right passage was 20th there, while prose about property in general ranked 1st to 6th.
+  - **Keyword search counts every word the same.** "Equipment" scores as much as "additions", even though "additions" is the word that separates capex from everything else. Word roots also mislead: "additionally" matches "additions".
+  - **Combining the two lists rewards being decent in both.** That beat the one passage with the exact phrase and figure.
+  - **The two keyword top hits** (MD&A sentences with the exact phrase) weren't in the meaning-based top 50 at all, so they fell out of the top 10.
+  - **The agent ignored its own instruction** to name the statement in its query ("cash flow statement …"). Its query was the bare phrase.
+- **What it led to:** 8 slots (entry 5) as a safety margin, the labeling rule (entry 6) for when the row is missed, and a proposed fix not built yet: keep passages containing every query word on top through the combining step, capped at 3 of 8 places.
+- **Interview angle:** tracing a wrong answer back to its cause, from the answer to the citation to the ranking to the scoring of each search.
+
+### 8. Previous-year fallback on a repeat search *(built; dev run in progress)*
+
+- **Problem:** `googl-layoff` (held-out test) failed in all 3 runs. "Approximately 12,000 roles" is only in the FY2022 10-K, filed a month after the January 2023 announcement, as a subsequent event. The agent searched FY2023 only, 3 to 5 times per run, then said the filings don't give the number. Those runs used 32k–55k input tokens against a 6.4k median. 8 slots can't fix it, because the year filter excludes FY2022 entirely.
+- **By doing** (commit `c86a6a5`, branch `prior-year-fallback`):
+  - **Trigger:** when the agent searches the same company and the same years a second time, which means its first search missed, the search also covers the year before. A first search is unchanged.
+  - **Cap:** the added year fills at most **2 of the 8 slots**, the lesson from entry 4, where uncapped extra years took over half the slots.
+  - **Note to the agent:** the results begin with a note that the previous year was searched, and why.
+  - **Tests:** 5 new unit tests cover the trigger and the cap.
+- **Mechanism check** (diagnostic only: `googl-layoff` is a test question, so it can't count as a held-out gain): replaying the agent's logged searches through the new code, "12,000 roles" now ranks 1st to 3rd on the second search in all 3 runs. Before, it was never returned.
+- **Expected cost:** none on first searches. Only questions that already re-search pay for it, and today those are the ones that loop.
+- **Risk:** on a repeat search, 2 slots go to the previous year's filing, whose comparison columns could pull in a wrong-year figure.
+- **Result:** dev run `dev-20261108-040050` is in progress. It will be compared with the labeling-rule run (`dev-20261108-035228`), which is the same code without the fallback.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **91% (49/54) on a held-out evaluation** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
