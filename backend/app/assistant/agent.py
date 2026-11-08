@@ -39,7 +39,8 @@ logger = structlog.get_logger()
 TICKERS = ("AAPL", "AMZN", "GOOGL", "MSFT", "NVDA")
 UNKNOWN_TICKER = f"No filings for that ticker. The filings cover only {', '.join(TICKERS)}."
 
-SEARCH_K = 6
+# At 6, 17 expected passages sat in the last two slots of the agent's own searches; 8 finds 164/165.
+SEARCH_K = 8
 # Soft caps: past these, tools tell the model to answer, so analysts get a partial answer.
 MAX_SEARCHES = 12
 MAX_READS = 6

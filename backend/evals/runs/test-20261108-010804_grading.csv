@@ -1,0 +1,65 @@
+question_id,run,citation,sentence,quote,supported
+nvda-mellanox,2,1,"NVIDIA’s fiscal 2021 acquisition was Mellanox Technologies, Ltd., which the filing says was “a supplier of high-performance interconnect and networking products that are now part of our Data Center market platform.”[1]","In fiscal year 2021, we completed the acquisition of Mellanox Technologies, Ltd., or Mellanox, a supplier of high-performance interconnect and networking products that are now part of our Data Center market platform.",
+amzn-aws-oi-2024,3,1,Amazon reported AWS operating income of $39.834 billion in 2024[1].,"| Operating income | $22,841 | $24,631 | $39,834 |",
+nvda-rd-2023,1,1,"NVIDIA spent $7,339 million on research and development in fiscal 2023[1].","| Research and development | 7,339 | 5,268 | 3,924 |",
+googl-layoff,2,1,"Alphabet’s filings do not state how many roles the January 2023 workforce reduction covered; they only say Alphabet announced a reduction of its workforce in January 2023 and recorded $2.1 billion of employee severance and related charges for 2023, with substantially all affected employees no longer in headcount by year-end [1][2].","As part of this program, in January 2023, we announced a reduction of our workforce. As a result, total employee severance and related charges recorded during the year ended December 31, 2023 were $ 2.1 billion. Substantially all of the employees affected were no longer included in our headcount as of December 31, 2023.",
+aapl-wearables-2022,3,1,"Apple's Wearables, Home and Accessories net sales in fiscal 2022 were $41,241 million[1].","| Wearables, Home and Accessories (1)(2) | 41,241 | 7% | 38,367 | 25% | 30,620 |",
+cmp-cloud-oi-2024,3,1,"In 2024, Amazon's AWS operating income was $39.834 billion, while Alphabet's Google Cloud operating income was $6.112 billion, so AWS was higher by $33.722 billion[1][2].","| AWS |  |
+| Net sales | $80,096 | $90,757 | $107,556 |
+| Operating expenses | 57,255 | 66,126 | 67,722 |
+| Operating income | $22,841 | $24,631 | $39,834 |",
+cmp-aapl-margin,2,2,"Apple's total gross margin percentage increased from 41.8% in fiscal 2021 to 44.1% in fiscal 2023, a rise of 2.3 percentage points[1][2].",| Total gross margin percentage | 44.1% | 43.3% | 41.8% |,
+cmp-revenue-2025,2,1,"Microsoft's fiscal 2025 total revenue was $281,724 million, and NVIDIA's fiscal 2025 total revenue was $130,497 million, so Microsoft was higher by $151,227 million[1][2].","| Total revenue | 281,724 | 245,122 | 211,915 |",
+msft-openai,3,1,"According to Microsoft’s fiscal 2023 10-K, Azure is OpenAI’s exclusive cloud provider and powers all of OpenAI’s workloads[1].","As OpenAI's exclusive cloud provider, Azure powers all of OpenAI's workloads.",
+nvda-net-income-2023,2,1,"NVIDIA's net income in fiscal 2023 was $4,368 million[1].","| Net income | $4,368 | $9,752 | $4,332 |",
+amzn-aws-oi-2024,2,1,AWS operating income in Amazon’s fiscal 2024 was $39.834 billion[1].,"| Operating income | $22,841 | $24,631 | $39,834 |",
+cmp-revenue-2025,3,2,"Microsoft's fiscal 2025 total revenue was $281,724 million, while NVIDIA's fiscal 2025 total revenue was $130,497 million[1][2].","| Total revenue | $130,497 | $60,922 | $26,974 |",
+nvda-auto-2025,1,1,"NVIDIA's Automotive revenue in fiscal 2025 was $1,694 million[1].","| Automotive | 1,694 | 1,091 | 903 |",
+nvda-export,2,2,"They also applied to DGX or other systems or boards that incorporate A100 or H100 integrated circuits, plus any future NVIDIA integrated circuit meeting certain performance thresholds[1][2].","impact exports to China (including Hong Kong and Macau) and Russia of our A100 and H100 integrated circuits, DGX or any other systems or boards which incorporate A100 or H100 integrated circuits and our A100X.",
+amzn-one-medical,3,1,"(One Medical) for approximately $3.9 billion, including its debt, but it does not separately state the amount net of cash acquired[1].","In July 2022, we entered into an agreement to acquire 1Life Healthcare, Inc. (One Medical) for approximately $ 3.9 billion, including its debt, subject to customary closing conditions.",
+aapl-wearables-2022,1,1,"Apple's Wearables, Home and Accessories net sales in fiscal 2022 were $41,241 million[1].","| Wearables, Home and Accessories (1)(2) | 41,241 | 7% | 38,367 | 25% | 30,620 |",
+aapl-state-aid,2,1,"Apple recorded a one-time income tax charge of $10.2 billion, net, in fiscal 2024 related to the State Aid Decision [1].","As a result, during the fourth quarter of 2024 the Company recorded a one-time income tax charge of $ 10.2 billion, net, which represents $ 15.8 billion payable to Ireland via release of the escrow, partially offset by a U.S. foreign tax credit of $ 4.8 billion and a decrease in unrecognized tax benefits of $ 823 million.",
+googl-youtube-2025,3,1,"Alphabet’s YouTube ads revenues in fiscal 2025 were $40,367 million[1].","| YouTube ads | 31,510 | 36,147 | 40,367 |",
+aapl-employees-2023,1,1,"Apple had approximately 161,000 full-time equivalent employees at the end of fiscal 2023[1].","As of September 30, 2023, the Company had approximately 161,000 full-time equivalent employees.",
+aapl-wearables-2022,2,1,"Apple’s Wearables, Home and Accessories net sales in fiscal 2022 were $41,241 million[1].","| Wearables, Home and Accessories (1)(2) | 41,241 | 7% | 38,367 | 25% | 30,620 |",
+aapl-mac-2021,1,1,"Apple's Mac net sales in fiscal 2021 were $35,190 million [1].","| Mac (1) | 35,190 | 23% | $28,622 | 11% | $25,740 |",
+cmp-cloud-oi-2024,1,1,"Amazon’s AWS operating income was $39.834 billion in 2024, while Alphabet’s Google Cloud operating income was $6.112 billion in 2024, so AWS was higher by $33.722 billion[1][2].","| AWS |  |  |
+| Net sales | $80,096 | $90,757 | $107,556 |
+| Operating expenses | 57,255 | 66,126 | 67,722 |
+| Operating income | $22,841 | $24,631 | $39,834 |",
+googl-tac-2023,2,1,"Alphabet's traffic acquisition costs in fiscal 2023 were $50,886 million [1].","| TAC | $45,566 | $48,955 | $50,886 |",
+googl-antitrust,3,1,antitrust laws relating to Search and Search advertising[1].,"In August 2024, the U.S. District Court for the District of Columbia ruled that Google violated such U.S. antitrust laws.",
+msft-revenue-2021,3,1,"Microsoft's total revenue in fiscal 2021 was $168,088 million[1].","| Total revenue | 168,088 | 143,015 | 125,843 |",
+nvda-auto-2025,2,1,"NVIDIA's Automotive revenue in fiscal 2025 was $1,694 million [1].","| Automotive | 1,694 | 1,091 | 903 |",
+googl-cloud-oi-2024,3,1,"Google Cloud operating income in 2024 was $6,112 million [1].","| Operating income (loss): |  |  |
+| Google Services | $95,858 | $121,263 |
+| Google Cloud | 1,716 | 6,112 |
+| Other Bets | (4,095) | (4,444) |
+| Alphabet-level activities (1) | (9,186) | (10,541) |
+| Total income from operations | $84,293 | $112,390 |",
+aapl-mac-2021,2,1,"Apple's Mac net sales in fiscal 2021 were $35,190 million[1].","| Mac (1) | 35,190 | 23% | $28,622 | 11% | $25,740 |",
+cmp-linkedin-share-2025,1,2,"- LinkedIn revenue was $17,812 million and total revenue was $281,724 million for fiscal 2025; $17,812 ÷ $281,724 × 100 = 6.323%, which rounds to 6.3% [1][2].","| Total | $281,724 | $245,122 | $211,915 |",
+nvda-mellanox,3,1,"NVIDIA's fiscal 2021 acquisition was Mellanox Technologies, Ltd., which the filing describes as a supplier of high-performance interconnect and networking products now part of NVIDIA's Data Center market platform[1].","In fiscal year 2021, we completed the acquisition of Mellanox Technologies, Ltd., or Mellanox, a supplier of high-performance interconnect and networking products that are now part of our Data Center market platform.",
+msft-cloud-2024,3,1,Microsoft Cloud revenue in fiscal 2024 was $137.4 billion[1].,"Our Microsoft Cloud revenue, which includes Azure and other cloud services, Office 365 Commercial, the commercial portion of LinkedIn, Dynamics 365, and other commercial cloud properties, was $ 137.4 billion, $ 111.6 billion, and $ 91.4 billion in fiscal years 2024, 2023, and 2022, respectively.",
+googl-youtube-2021,3,1,"Alphabet's YouTube ads revenues in fiscal 2021 were $28,845 million[1].","| YouTube ads | 19,772 | 28,845 |",
+cmp-aapl-margin,3,1,"Apple's total gross margin percentage increased by 2.3 percentage points from fiscal 2021 to fiscal 2023, rising from 41.8% to 44.1% [1][2].",| Total gross margin percentage | 44.1% | 43.3% | 41.8% |,
+msft-azure-2023,1,1,Microsoft’s Azure and other cloud services revenue grew 29% in fiscal 2023 [1].,• Server products and cloud services revenue increased $12.6 billion or 19% driven by Azure and other cloud services. Azure and other cloud services revenue grew 29% driven by growth in our consumption-based services.,
+msft-rd-2022,1,1,"Microsoft spent $24,512 million on research and development in fiscal 2022[1].","| Research and development | $24,512 | $20,716 | 18% |",
+cmp-amzn-oi-2022,3,1,"Amazon's consolidated operating income fell by $12.6 billion from 2021 to 2022, from $24.879 billion to $12.248 billion[1].","| Operating income | 22,899 | 24,879 | 12,248 |",
+amzn-useful-life,3,1,"The filing says the shorter useful lives were due to the increased pace of technology development, particularly in artificial intelligence and machine learning [1].","Effective January 1, 2025 we changed our estimate of the useful lives of a subset of our servers and networking equipment from six years to five years . The shorter useful lives are due to the increased pace of technology development, particularly in the area of artificial intelligence and machine learning.",
+msft-openai,2,1,"In Microsoft’s fiscal 2023 10-K, Azure is described as OpenAI’s exclusive cloud provider, and Microsoft says Azure powers all of OpenAI’s workloads [1].","We have a long-term partnership with OpenAI, a leading AI research and deployment company. We deploy OpenAI's models across our consumer and enterprise products. As OpenAI's exclusive cloud provider, Azure powers all of OpenAI's workloads.",
+msft-activision,3,1,"Microsoft completed its acquisition of Activision Blizzard on October 13, 2023 [1].","On October 13, 2023 , we completed our acquisition of Activision Blizzard, Inc. (""Activision Blizzard"") for a total purchase price of $ 75.4 billion, consisting primarily of cash.",
+aapl-rd-2021,1,1,"Apple spent $21,914 million on research and development in fiscal 2021[1].","| Research and development | $21,914 | 17% | $18,752 | 16% | $16,217 |",
+aapl-state-aid,1,1,"Apple recorded a one-time income tax charge of $10.2 billion, net, in fiscal 2024 related to the State Aid Decision [1].","The Company's effective tax rate for 2024 was higher than the statutory federal income tax rate due primarily to a one-time income tax charge of $10.2 billion, net, related to the State Aid Decision",
+aapl-employees-2023,2,1,"Apple had about 161,000 full-time equivalent employees at the end of fiscal 2023[1].","As of September 30, 2023, the Company had approximately 161,000 full-time equivalent employees.",
+cmp-linkedin-share-2025,3,1,"This is calculated from LinkedIn revenue of $17,812 million and total revenue of $281,724 million for fiscal 2025 [1][2].","| LinkedIn | 17,812 | 16,372 | 14,989 |
+| Other | 72 | 45 | 119 |
+| Total | $281,724 | $245,122 | $211,915 |",
+cmp-linkedin-share-2025,1,1,"- LinkedIn revenue was $17,812 million and total revenue was $281,724 million for fiscal 2025; $17,812 ÷ $281,724 × 100 = 6.323%, which rounds to 6.3% [1][2].","| LinkedIn | 17,812 | 16,372 | 14,989 |
+| Total | $281,724 | $245,122 | $211,915 |",
+amzn-3p-2022,3,1,"Amazon's third-party seller services sales in 2022 were $117,716 million [1].","| Third-party seller services (3) | 80,461 | 103,366 | 117,716 |",
+aapl-services-2025,3,1,"Apple's Services net sales in fiscal 2025 were $109,158 million[1].","| Services (1) | 109,158 | 14% | 96,169 | 13% | 85,200 |",
+cmp-rd-2023,2,1,Microsoft's research and development expenses were higher than Alphabet's in fiscal 2023[1][2].,"| Research and development | $27,195 | $24,512 | 11% |",
+googl-youtube-2025,2,1,"Alphabet's YouTube ads revenues in fiscal 2025 were $40,367 million [1].","| YouTube ads | 31,510 | 36,147 | 40,367 |",
+cmp-rd-2023,3,2,"- Alphabet FY2023 research and development: $45,427 million[2].","| Research and development | 31,562 | 39,500 | 45,427 |",
+aapl-services-2025,1,1,"Apple's Services net sales in fiscal 2025 were $109,158 million [1].","| Services (1) | 109,158 | 14% | 96,169 | 13% | 85,200 |",

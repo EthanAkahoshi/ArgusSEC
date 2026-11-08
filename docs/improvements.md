@@ -1,0 +1,128 @@
+# Improvements log
+
+Every change that made the system measurably better, with its baseline, so each one can become a resume bullet or an interview story. Format: **accomplished X, measured by Y (against a baseline), by doing Z**.
+
+Rules for this file:
+
+- Only numbers from a real run, with the run file named, so every claim can be checked.
+- Say which split a number comes from. **Dev** numbers were tuned on, so they show progress, not final quality. **Held-out test** numbers are the ones to quote as results.
+- Count questions, not runs, for headline accuracy. The test split is "held-out", never "blind".
+- Log what didn't work too. Interviewers ask about the tradeoffs.
+
+## Headline results (quote these)
+
+| Metric | Value | Source |
+|---|---|---|
+| Held-out accuracy, questions correct on all 3 runs | **91% (49/54)** | `test-20261108-010804`, code `0ffcbfb` |
+| Held-out accuracy, all runs | 94% (153/162) | same |
+| Refusal accuracy (out-of-scope and advice questions) | **100% (8/8 questions, 24/24 runs)** | same |
+| Latency | p50 2.5s, p95 7.7s | same |
+| Cost per answer | ~13,600 input and ~210 output tokens on gpt-5.4-mini | same |
+| Eval set | 110 hand-checked questions over 25 10-K filings (5 companies, FY2021–2025) | `backend/evals/gold.jsonl` |
+| Citation support, hand-graded | not graded yet | planned |
+
+## Changes
+
+### 1. Raised answer accuracy and cut uncited figures on the dev set
+
+- **Accomplished:** answer accuracy on the same 26 dev questions rose from 90% to 96–100%, wrong refusals fell from 8% to 0%, and answers with an uncited figure fell from 12% to 1–3%.
+- **Measured by:** 3 runs per question, 78 runs per version.
+
+  | | Baseline `b8a0ede` | After `4b9653c` |
+  |---|---|---|
+  | Correct | 70/78 (90%) | 75–78/78 (96–100%) across 4 later runs |
+  | Wrongly refused | 5/66 (8%) | 0/66 |
+  | Right source cited | 60/66 (91%) | 66/66 (100%) |
+  | Answers with an uncited figure | 9/76 (12%) | 2/76 (3%), low of 1/77 |
+  | Latency p50 / p95 | 3.7s / 10.8s | 2.8s / 7.3s (**−24% / −32%**) |
+  | Input tokens per answer | 12,310 | 10,702 (**−13%**) |
+
+- **By doing:** balancing multi-year retrieval so no single filing year crowds out the others (`9c069db`); ranking exact phrases first in keyword search (`8bd3eba`); teaching the agent to separate table totals from changes (`f70dafc`); requiring each figure to carry its own sentence's citation (`4617030`); checking billions and percentages in the validator (`4b9653c`).
+- **Caveat:** these are dev numbers, tuned on. Runs: `dev-20261106-225724` through `dev-20261107-043913`.
+
+### 2. Built a held-out evaluation and measured it once
+
+- **Accomplished:** a 91% (49/54) held-out accuracy figure that can be trusted, because the version was frozen before the test split ran and nothing was tuned afterwards.
+- **Measured by:** 54 held-out questions (figures, narrative, comparisons, refusals) × 3 runs, scored automatically for expected figures and terms.
+- **By doing:** growing the eval from 50 to 110 questions (56 dev, 54 test) with every answer key checked against filing text by a script (`check_gold`, 0 problems), tagging the frozen version (`locked-test-0ffcbfb`), and running the test split exactly once.
+- **Interview angle:** why a held-out split matters, and what each miss shows (see change 3).
+
+### 3. Diagnosed why the agent says facts "aren't in the filings" when they are
+
+- **Accomplished:** found the root cause of 2 of the 5 held-out misses, plus 1 dev miss.
+- **Measured by:** the run logs. All 12 searches for `googl-layoff` filtered to FY2023 only. "12,000 roles" is in the FY2022 10-K, filed a month after the January 2023 announcement, as a subsequent event. These failed runs used **5–9× the median tokens** (32k–55k vs 6.4k), because the agent kept rewording the same search in the same year.
+- **By doing:** reading every failed run's searches and citations, and comparing them with the filing text.
+- **Lesson:** a 10-K reports on the year before it's filed, so events often appear one filing early.
+
+### 4. Neighbor-year retrieval *(tried and rejected after a full agent run)*
+
+**Result:** a full agent dev run (`dev-20261108-021000`) against the locked version (`dev-20261108-004931`). Same 56 questions × 3 runs.
+
+| | Locked `0ffcbfb` | Neighbor years | Change |
+|---|---|---|---|
+| Questions correct on all 3 runs | 54/56 | 51/56 | −3 |
+| Runs correct | 166/168 | 161/168 | −5 |
+| Figure / narrative / compare / refusal | 69/69 · 46/48 · 24/24 · 27/27 | 67/69 · 48/48 · 21/24 · 25/27 | narrative up, the rest down |
+| Runs ending in a validator failure | 0 | 3 | +3 |
+| Citations outside the answer key's years | 11/195 | 10/190 | flat |
+| Input tokens per answer | 10,563 | 14,618 | **+38%** |
+| Latency p50 / p95 | 2.4s / 6.8s | 3.2s / 9.9s | **+33% / +46%** |
+
+- **What it fixed:** `nvda-split-2021`, the dev question with this failure, went from 2/3 to 3/3 correct.
+- **What it cost:** 38% more tokens and a slower p95 on every question. There were also new misses: `cmp-capex-2024` 2/3, `cmp-googl-cloud` with a wrong calculated change, and validator failures on `ref-app-store` (2 runs) and `googl-other-bets-2023`. Some of those may be run-to-run variance, but nothing offsets the cost.
+- **Wrong-year citations did not rise**, so the feared wrong-column risk didn't show up.
+- **Decision:** revert to `locked-test-0ffcbfb`. If this failure gets fixed later, do it with a fallback that searches the previous year only when a search comes up empty, so normal questions pay nothing.
+- **Interview angle:** an offline retrieval metric looked good, the end-to-end eval said no, and I trusted the end-to-end eval. Measuring before shipping kept a 38% cost increase out of the product.
+
+**Earlier retrieval-only analysis:**
+
+- **Goal:** find facts reported one filing early, like `googl-layoff`, without hurting normal searches.
+- **What's actually known:**
+  - Same-year recall held at 49/55. That only shows the change doesn't hurt normal searches.
+  - In a **synthetic** test that forces every question to the wrong year, recall rose from 37/55 to 47/55. Real runs pick the wrong year rarely: 2 of 54 test questions and 1 of 56 dev questions. So the real upside is a few questions, not 18 points.
+  - **Cost:** in normal searches the right passage ranks lower (MRR 0.72 → 0.61). The new top result is often the next filing's copy of the same table, with its columns shifted a year. That adds wrong-column risk the validator can't catch.
+  - The problem was found by reading held-out misses, so no gain on those questions can count as a held-out result.
+- **Measured by:** retrieval on all 56 dev questions at the agent's 6-passage limit. It runs no language model, so it costs only embeddings.
+- **By doing:** widening every year-filtered search to one year on each side, while capping the extra years at **1 of the 6 slots**.
+- **What didn't work, which makes a good interview story:** an uncapped version let neighbor filings take **53% of slots**, because 10-Ks repeat tables and text year to year. It cut same-year recall to 46/55. Previous-year-only with 2 slots was worse than the 1-slot cap.
+
+  | Variant | Same-year recall | Next-year recall | Slots to neighbor years |
+  |---|---|---|---|
+  | Old (exact years) | 49/55 | 37/55 | 0% |
+  | ±1, uncapped | 46/55 | 47/55 | 53% |
+  | **±1, 1 neighbor slot (kept)** | **49/55** | **47/55** | 17% |
+  | −1 only, 1 slot | 48/55 | 47/55 | 16% |
+  | −1 only, 2 slots | 47/55 | 46/55 | 32% |
+
+- **Status:** rejected; see the result above.
+
+### 5. More search slots (6 → 8) *(dev-tested; fixes cutoff misses, accuracy flat, +16% median tokens)*
+
+- **Diagnosis:** replaying every search the agent actually ran in the locked dev run showed that **17 expected passages sat in slot 5 or 6 of 6**. They belong to exactly the questions that failed at random (`nvda-arm`, `nvda-split-2021`, `cmp-capex-2024`, `msft-capex-2025`, `cmp-googl-cloud`), so those misses weren't bad luck: the answer was at the cutoff.
+- **Retrieval with the agent's own queries:** expected passages found rose from 158/165 (96%) at 6 slots to **164/165 (99%) at 8** and 165/165 at 10. Passage tokens per search: about 2,900, 3,800 and 4,750.
+- **Full agent dev run** (`dev-20261108-024735` vs locked `dev-20261108-004931`):
+
+  | | 6 slots (locked) | 8 slots |
+  |---|---|---|
+  | Runs correct | 166/168 | 164/168 |
+  | Questions correct on all 3 runs | 54/56 | 52/56 |
+  | Wrongly refused | 2/141 | **0/141** |
+  | Right source cited | 137/141 | 139/141 |
+  | `nvda-arm` / `nvda-split-2021` (answer was at the cutoff) | 2/3, 2/3 | **3/3, 3/3** |
+  | Median input tokens per answer | 6,333 | 7,355 (**+16%**) |
+  | Mean input tokens per answer | 10,563 | 13,644 (+29%, inflated by two refusal runs that looped) |
+  | Latency p50 / p95 | 2.4s / 6.8s | 2.6s / 7.2s |
+
+- **The 4 new misses aren't retrieval problems:**
+  - `cmp-googl-cloud`: gave the correct $10.1 billion change but not both totals. The key requires the totals.
+  - `aapl-buyback-2024`: answered in shares (499 million) instead of dollars ($95.0 billion), which was in its own quote.
+  - `ref-future-year` and `ref-amzn-capex-2027`: refusal questions that kept searching until the validator's retry limit or the search cap stopped them. Nothing wrong was shown, but one run used 146k tokens. Both are failure types already seen in earlier runs at 6 slots.
+- **Verdict:** it does what it was meant to, removing the cutoff-fragile misses and the wrong refusals, but on 3 runs per question the overall accuracy change is within noise. The cost is +16% median tokens. On branch `search-k-8`. Separate open issue: refusal questions can loop until a limit and burn tokens.
+- **Interview angle:** the fix came from replaying the agent's real queries rather than the eval's question text. That's why this test predicted the result and the neighbor-year test didn't.
+
+## Draft resume bullets
+
+- Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **91% (49/54) on a held-out evaluation** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
+- Raised dev-set answer accuracy from **90% to 96–100%** and cut uncited figures from **12% to 3%** by adding a citation validator, per-year retrieval balancing and phrase-first keyword ranking, while cutting **p95 latency 32%** and **tokens per answer 13%**.
+- Designed a 110-question evaluation with dev and held-out splits and script-checked answer keys, froze the version before testing, and ran the held-out split once.
+- Diagnosed from run logs why the agent wrongly reported facts as missing: year-filtered searches skipped the earlier filing where the event was first reported, and those failed runs cost **5–9× the median tokens**.
