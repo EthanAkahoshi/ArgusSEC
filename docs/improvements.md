@@ -20,6 +20,7 @@ Rules for this file:
 | Cost per answer | ~13,600 input and ~210 output tokens on gpt-5.4-mini | same |
 | Eval set | 110 hand-checked questions over 25 10-K filings (5 companies, FY2021–2025) | `backend/evals/gold.jsonl` |
 | Citation support, hand-graded | not graded yet | planned |
+| Dev accuracy after the 95% push (tuned on, not a held-out result) | 56/56, then 54/56 on the same code | `dev-20261108-072726`, `dev-20261108-073636`, code `dc96e7c` |
 
 ## Changes
 
@@ -256,7 +257,7 @@ Rules for this file:
     - `googl-employees-2024`: 5 searches with no year filter, across all of Alphabet's filings, missed the 2024 headcount (84k tokens).
   - **Pattern:** citation failures, where the model repeats a rejected draft until its retries run out, now happen 1–2 times in every run. That's the most common single cause left. The run logs don't keep the rejected drafts, so the reason the model ignores clear messages can't be seen yet.
 
-### 11. Push to 95%: round 3 *(in progress)*
+### 11. Push to 95%: round 3 *(target met: 56/56, then 54/56 on the same code)*
 
 - **By doing:**
   - **Citation retry loops (agent):**
@@ -270,7 +271,37 @@ Rules for this file:
     - **Rejected variant:** a stronger "boost passages containing the year" scored 503, but would have been tuned on one question, so it wasn't kept.
     - **Diagnosis:** with no filter, meaning-based search ranks every year's balance-sheet table ("as of December 31, 2024") above the headcount sentence. So this question stays fragile unless the agent passes a year filter.
 - **Budget:** runs 3 and 4 of 4. Reaching the target needs 54/56 or better in both, on the same code.
-- **Result:** pending.
+- **Result: target met.** Two runs in a row on the same code (`dc96e7c`), with nothing changed between them:
+
+  | | Round 2 | Round 3 run | Confirmation run |
+  |---|---|---|---|
+  | Run file | `dev-20261108-071244` | `dev-20261108-072726` | `dev-20261108-073636` |
+  | Questions correct on all 3 runs | 53/56 | **56/56 (100%)** | **54/56 (96.4%)** |
+  | Runs correct | 165/168 | 168/168 | 166/168 |
+  | Runs ending in a failure | 2 | **0** | **0** |
+  | Wrongly refused | 1/141 | 0/141 | 0/141 |
+  | Confidently wrong | 0/140 | 0/141 | 2/141 |
+  | Latency p50 / p95 | 2.5s / 5.9s | 2.5s / 6.0s | 2.4s / 5.9s |
+  | Mean input tokens per answer | 11,808 | 11,226 | 11,927 |
+
+  - **The safety nets barely had to work.** In both runs, the new "remove the unsourced figure from a refusal" path fired **0 times**. Citation rejections happened 33 and 18 times and all recovered on retry, so the run failures went away because the retry messages became actionable, not because answers were trimmed.
+  - **The confirmation run's 2 misses aren't wrong figures:**
+    - `aapl-buyback-2024` answered "$94.949 billion", which is correct ($94,949 million written in billions). The answer key only accepts "94,949" or "95.0", so it's scored wrong. That's a scorer limit, left unchanged so the result isn't tuned after the fact.
+    - `cmp-googl-cloud` gave only the $10.1 billion change in 1 of 3 runs. The round 1 instruction isn't followed every time.
+  - **Honest framing:** these are dev numbers, and every fix was chosen while looking at dev misses. They show the fixes work on dev, not that the system is 96–100% accurate on unseen questions. 100% is the top of the ±3-run noise band, and 54/56 is closer to typical. To claim it as a result, write a new held-out set and run it once.
+
+### Summary of the 95% push (rounds 1–3)
+
+- **Accomplished:** dev accuracy rose from **52/56 (93%) to 54–56/56 (96–100%)** over two runs in a row, and **run failures fell from 1–2 per run to 0**, within a 4-run budget.
+- **Measured by:** 3 runs per question, a fixed 56-question dev set, and a stop rule of two runs in a row at 54 or better, set up front because of the ±3-run noise floor.
+- **By doing:** 7 fixes from teams of agents working in parallel, each limited to its own files, with retrieval changes kept only when a replay of every logged search showed no loss:
+  1. Instructions: change answers need both values; don't flag missing detail the question didn't ask for; never claim something didn't happen because the passages don't show it.
+  2. Clear refusals for years outside the filings.
+  3. `RRF_K` 60 → 10 (replay: 326 → 333 of 341 passages found, 0 lost).
+  4. Actionable validator retry messages: show the full row for a short quote; tell refusals to drop unsourced figures.
+  5. More citation-marker formats accepted, and rejected drafts logged.
+  6. Years kept in keyword search when there's no year filter.
+  7. Answer-key fixes: a reworded question, and alternative correct figures.
 
 ## Draft resume bullets
 
@@ -278,3 +309,4 @@ Rules for this file:
 - Raised dev-set answer accuracy from **90% to 96–100%** and cut uncited figures from **12% to 3%** by adding a citation validator, per-year retrieval balancing and phrase-first keyword ranking, while cutting **p95 latency 32%** and **tokens per answer 13%**.
 - Designed a 110-question evaluation with dev and held-out splits and script-checked answer keys, froze the version before testing, and ran the held-out split once.
 - Diagnosed from run logs why the agent wrongly reported facts as missing: year-filtered searches skipped the earlier filing where the event was first reported, and those failed runs cost **5–9× the median tokens**.
+- Raised dev accuracy from **93% to 96–100%** over two runs in a row and cut run failures from **1–2 per run to 0**, by coordinating parallel agents on 7 targeted fixes and gating each retrieval change on a replay of every logged search. Example: retuning rank fusion found **7 more answer passages with 0 lost**. *(Dev numbers. Pair with a new held-out result before quoting accuracy.)*
