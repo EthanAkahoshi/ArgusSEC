@@ -229,7 +229,7 @@ Rules for this file:
     - `nvda-split-2021`: a 5-year search missed the FY2022 passage, and the agent said there was no July 2021 split.
   - **Lesson:** at this level, each run's misses are mostly different questions. Fixing one cause at a time removes its misses, but the total moves only as fast as new rare failures appear. That's why the target needs two runs in a row.
 
-### 10. Push to 95%: round 2 *(in progress)*
+### 10. Push to 95%: round 2 *(dev-tested: 53/56, 0 confidently wrong)*
 
 - **By doing:**
   - **Instruction (`instructions.md`):** never say an event didn't happen or a fact doesn't exist because the passages don't show it; say the passages don't show it (`nvda-split-2021`).
@@ -248,6 +248,28 @@ Rules for this file:
     - **Gains and losses:** **7 passages gained, 0 lost.** 11 passages dropped 1–3 places but stayed in the top 8. Values from 8 to 12 give the same result, so 10 isn't a lucky pick.
     - **Alternative tried:** guaranteeing each ranking's top 1–3 a place scored worse (0.68 mean reciprocal rank).
   - **Answer key (agent):** let a figure accept alternatives, so `aapl-buyback-2024` takes either $95.0 billion (repurchased) or $94,949 million (cash spent). Both are correct.
+- **Result:** `dev-20261108-071244` (commit `284ef44`): **53/56 questions on all 3 runs (94.6%), 165/168 runs, 0 confidently wrong**, compared with 52/56, 164/168 and 2 before. Right source cited: 138/140.
+  - **All 4 of round 1's misses were fixed in this run.**
+  - **3 new misses:**
+    - `cmp-aws-ic-2024`: the validator said "The answer has no [n] markers" 4 times, and the run failed.
+    - `ref-app-store`: a correct refusal, but the model kept including the uncited figure 96,169 (Services net sales) despite being told 4 times to remove it, and the run failed.
+    - `googl-employees-2024`: 5 searches with no year filter, across all of Alphabet's filings, missed the 2024 headcount (84k tokens).
+  - **Pattern:** citation failures, where the model repeats a rejected draft until its retries run out, now happen 1–2 times in every run. That's the most common single cause left. The run logs don't keep the rejected drafts, so the reason the model ignores clear messages can't be seen yet.
+
+### 11. Push to 95%: round 3 *(in progress)*
+
+- **By doing:**
+  - **Citation retry loops (agent):**
+    - **Logging:** every rejected draft (answer text and citation numbers) is now written to the log, so loops can be diagnosed from eval logs.
+    - **Marker formats:** `[1, 2]`, `[^1]` and `【1】` are now rewritten to `[1][2]` / `[1]` instead of rejected. The "no markers" message was also wrong in one case: it fired when markers didn't match any citation number. It now says which numbers exist and shows an example built from the draft's own first sentence.
+    - **Refusals with an unsourced figure:** on the last retry, sentences containing the figure are removed and the trimmed refusal is checked again, instead of the run failing. This applies only to refusals.
+    - 15 new tests.
+  - **Searches without a year (agent):**
+    - **Change:** keep the year in keyword search terms when no year filter is set. Before, the code stripped it on the assumption that the filter handles it.
+    - **Replay of all 512 logged dev search/passage pairs:** found rose from 499 to **501**, with 0 lost and no rank worse. MRR went from 0.7235 to 0.7242.
+    - **Rejected variant:** a stronger "boost passages containing the year" scored 503, but would have been tuned on one question, so it wasn't kept.
+    - **Diagnosis:** with no filter, meaning-based search ranks every year's balance-sheet table ("as of December 31, 2024") above the headcount sentence. So this question stays fragile unless the agent passes a year filter.
+- **Budget:** runs 3 and 4 of 4. Reaching the target needs 54/56 or better in both, on the same code.
 - **Result:** pending.
 
 ## Draft resume bullets

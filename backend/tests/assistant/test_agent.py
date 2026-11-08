@@ -8,6 +8,7 @@ from openai import APIConnectionError, AsyncOpenAI
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from structlog.testing import capture_logs
 
 from app.assistant import agent as agent_module
 from app.assistant.agent import OVER_BUDGET, UNKNOWN_TICKER, AnswerFailed, agent, answer
@@ -239,6 +240,32 @@ def test_exhausted_retries_fail_without_leaking_the_draft(calls):
         run(Script([search()], draft(uuid.uuid4(), text=invented)))
     assert failure.value.reason == "grounding"
     assert "tripled" not in str(failure.value)
+
+
+def test_rejected_draft_is_logged_for_diagnosis(calls):
+    with capture_logs() as logs:
+        run(Script([search()], draft(uuid.uuid4(), text="Income tripled [1]."), draft(SOURCE.chunk_id)))
+    [rejected] = [log for log in logs if log["event"] == "citations_rejected"]
+    assert rejected["answer"] == "Income tripled [1]." and rejected["citations"] == [1]
+
+
+FIGURE_REFUSAL = {
+    "answer": "Apple doesn't report App Store revenue. Services were $96,169 million.",
+    "citations": [],
+    "insufficient_evidence": True,
+}
+
+
+def test_refusal_keeping_an_unsourced_figure_loses_that_sentence_on_the_last_retry(calls):
+    script = Script([search()], FIGURE_REFUSAL)
+    result = run(script)
+    assert result.answer == "Apple doesn't report App Store revenue." and result.insufficient_evidence
+    assert len(script.retries()) == 3
+
+
+def test_answer_keeping_an_unsourced_figure_still_fails(calls):
+    with pytest.raises(AnswerFailed):
+        run(Script([search()], draft(SOURCE.chunk_id, text="Income rose [1]. Sales were $271,883 million [1].")))
 
 
 def test_refusal_without_a_search_fails(calls):

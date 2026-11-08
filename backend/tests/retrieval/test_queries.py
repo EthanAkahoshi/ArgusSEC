@@ -40,7 +40,9 @@ def test_filters_only_when_given():
 
 
 def test_keyword_terms_drop_years_but_keep_product_names():
-    terms = keyword_terms("NVIDIA H100 demand from fiscal 2021-2025 (Microsoft 365)")
+    terms = keyword_terms(
+        "NVIDIA H100 demand from fiscal 2021-2025 (Microsoft 365)", filtered_by_year=True
+    )
     assert terms.split() == [
         "NVIDIA",
         "H100",
@@ -88,4 +90,16 @@ def test_location_is_serialized_and_falls_back_to_the_section():
     ],
 )
 def test_keyword_terms_drops_words_the_filters_cover(query, by_ticker, expected):
-    assert keyword_terms(query, filtered_by_ticker=by_ticker) == expected
+    assert keyword_terms(query, filtered_by_ticker=by_ticker, filtered_by_year=True) == expected
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("employees as of December 31, 2024", "employees as of December 31, 2024"),
+        ("revenue fiscal year 2025", "revenue 2025"),
+        ("fiscal 2024", "2024"),
+    ],
+)
+def test_keyword_terms_keep_years_without_a_year_filter(query, expected):
+    assert keyword_terms(query) == expected

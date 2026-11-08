@@ -28,6 +28,7 @@ from app.grounding.validator import (
     GroundingError,
     find_passage,
     validate,
+    without_sentences,
 )
 from app.retrieval import retriever
 from app.retrieval.queries import SourcePassage
@@ -220,7 +221,21 @@ def grounded(ctx: RunContext[AgentDeps], draft: DraftAnswer) -> DraftAnswer:
     try:
         validate(draft, ctx.deps.ledger, ctx.deps.searches)
     except GroundingError as error:
-        logger.info("citations_rejected", problems=error.problems)
+        # The draft is logged so a retry loop can be read from eval logs; it never reaches the user.
+        logger.info(
+            "citations_rejected",
+            problems=error.problems,
+            answer=draft.answer[:500],
+            citations=[citation.number for citation in draft.citations],
+            retry=ctx.retry,
+        )
+        # A refusal needs none of its figures, so on the last try (ref-app-store kept 96,169 through
+        # every retry) the sentences stating unsourced ones go instead of the whole answer.
+        stripped = without_sentences(draft.answer, error.removable)
+        # The equality check stops recursion if a figure spans a line break and so can't be removed.
+        if error.removable and ctx.retry >= ctx.max_retries and stripped != draft.answer:
+            logger.info("refusal_figures_removed", figures=sorted(error.removable))
+            return grounded(ctx, draft.model_copy(update={"answer": stripped}))
         raise ModelRetry(str(error)) from error
     return draft
 

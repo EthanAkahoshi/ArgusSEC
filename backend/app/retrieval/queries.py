@@ -74,10 +74,15 @@ async def semantic_search(
     return list((await connection.scalars(statement)).all())
 
 
-def keyword_terms(query: str, filtered_by_ticker: bool = False) -> str:
-    # Years swamp the ranking: every financial table repeats "2021 … 2025". They go through the
-    # fiscal_years filter instead.
-    terms = PERIOD_WORD.sub(" ", YEAR.sub(" ", query))
+def keyword_terms(
+    query: str, filtered_by_ticker: bool = False, filtered_by_year: bool = False
+) -> str:
+    terms = PERIOD_WORD.sub(" ", query)
+    # Years swamp the ranking: every financial table repeats "2021 … 2025". The fiscal_years
+    # filter covers them; without it the year is the only thing telling 2024's "as of
+    # December 31" passage from 2023's (googl-employees-2024).
+    if filtered_by_year:
+        terms = YEAR.sub(" ", terms)
     if filtered_by_ticker:
         terms = COMPANY_NAME.sub(" ", terms)
     # A query of only these words, such as "fiscal 2024", still needs something to search for.
@@ -99,7 +104,9 @@ async def keyword_search(
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
 ) -> list[uuid.UUID]:
-    terms = keyword_terms(query, filtered_by_ticker=bool(tickers))
+    terms = keyword_terms(
+        query, filtered_by_ticker=bool(tickers), filtered_by_year=bool(fiscal_years)
+    )
     tsquery = or_tsquery(terms)
     matches = DocumentChunk.search_vector.op("@@")
     statement = (

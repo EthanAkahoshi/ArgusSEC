@@ -9,8 +9,15 @@ from app.assistant.outputs import Citation, DraftAnswer, GroundedAnswer
 from app.retrieval.queries import SourcePassage
 
 MARKER = re.compile(r"\[(\d+)\]")
-# "[1, 2]" and "[1-3]" wouldn't link to anything in the UI; each citation needs its own "[n]".
+# Unambiguous variants models write instead of "[1][2]": "[1, 2]", "[^1]", "【1】", "【1†source】".
+# One or two digits only, so "[2023, 2024]" or "[1,234]" are never read as markers.
+LISTED_MARKER = re.compile(r"\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})+)\]")
+VARIANT_MARKER = re.compile(r"\[\^(\d{1,2})\]|【(\d{1,2})(?:†[^】]*)?】")
+# "[1-3]" wouldn't link to anything in the UI; each citation needs its own "[n]".
 GROUPED_MARKER = re.compile(r"\[\d+\s*[,;-]\s*\d+[^\]]*\]")
+# Not rewritten, since "(1)" is also a table footnote; only quoted back when no marker matched.
+ODD_MARKER = re.compile(r"\(\d{1,2}\)|\[[^\]\n]{0,20}\d[^\]\n]{0,20}\]")
+NEUTRAL_REFUSAL = "The filings found don't answer this question."
 # Filters out quotes like "revenue" that would match almost any chunk. It is not proof of support.
 MIN_QUOTE_CHARS = 15
 # Stops the insufficient_evidence flag being used to skip citing a full answer.
@@ -44,9 +51,12 @@ class Figure(NamedTuple):
 
 
 class GroundingError(Exception):
-    def __init__(self, problems: list[str]) -> None:
+    def __init__(self, problems: list[str], removable: frozenset[str] = frozenset()) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
+        # Set only for a refusal whose sole problem is these unsourced figures, so the sentences
+        # stating them can be dropped instead of failing the run.
+        self.removable = removable
 
 
 def normalized(text: str) -> str:
@@ -120,12 +130,31 @@ def used_markers(answer: str) -> set[int]:
     return {int(number) for number in MARKER.findall(answer)}
 
 
+def standard_markers(answer: str) -> str:
+    answer = LISTED_MARKER.sub(lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m[1])), answer)
+    return VARIANT_MARKER.sub(lambda m: f"[{m[1] or m[2]}]", answer)
+
+
+def missing_marker_problem(draft: DraftAnswer) -> str:
+    numbers = ", ".join(f"[{citation.number}]" for citation in draft.citations)
+    problem = (
+        f"No marker in the answer matches a citation ({numbers}). "
+        "Put one straight after each claim it supports, before the full stop."
+    )
+    # A bare instruction got the same unmarked draft back four times (cmp-aws-ic-2024).
+    if first := SENTENCE_OR_LINE.split(draft.answer.strip())[0].rstrip(".!? ")[:200]:
+        problem += f' For example: "{first} [{draft.citations[0].number}]."'
+    if odd := ODD_MARKER.search(draft.answer):
+        problem += f' If "{odd[0]}" is meant as a marker, write each number in its own brackets, like "[1][2]".'
+    return problem
+
+
 def marker_problems(draft: DraftAnswer) -> list[str]:
     numbers = [citation.number for citation in draft.citations]
     problems = [f"Citation number {n} is used twice." for n in sorted(set(numbers)) if numbers.count(n) > 1]
     problems += [f"Marker [{n}] has no citation." for n in sorted(used_markers(draft.answer) - set(numbers))]
-    if GROUPED_MARKER.search(draft.answer):
-        problems.append('Write each marker separately, like "[1][2]", not "[1, 2]".')
+    if grouped := GROUPED_MARKER.search(draft.answer):
+        problems.append(f'Write each marker separately, like "[1][2][3]", not "{grouped[0]}".')
     return problems
 
 
@@ -226,7 +255,8 @@ def unsupported_figures(answer: str, passages: list[SourcePassage], absent: set[
     }
 
 
-def figure_problems(answer: str, cited: dict[int, SourcePassage], refusal: bool) -> list[str]:
+def figure_problems(answer: str, cited: dict[int, SourcePassage], refusal: bool) -> tuple[list[str], set[str]]:
+    """The problems, and the figures in no cited passage."""
     absent = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
     problems = misplaced_figures(answer, cited, skip=absent)
     if missing := unsupported_figures(answer, list(cited.values()), absent):
@@ -239,20 +269,31 @@ def figure_problems(answer: str, cited: dict[int, SourcePassage], refusal: bool)
                 "or cite a passage you already have that states them. Do not search again for them."
             )
         problems.append(f"These figures are in no cited passage: {listed}. {fix}")
-    return problems
+    return problems, missing
+
+
+def without_sentences(answer: str, figures: frozenset[str]) -> str:
+    """The answer minus every sentence that states one of the figures, keeping its line breaks."""
+    lines = []
+    for line in answer.splitlines():
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", line) if not any(f in s for f in figures)]
+        if kept := " ".join(sentences).strip():
+            lines.append(kept)
+    return "\n".join(lines) or NEUTRAL_REFUSAL
 
 
 def validate(
     draft: DraftAnswer, ledger: dict[uuid.UUID, SourcePassage], searches_run: int
 ) -> GroundedAnswer:
     """Return the grounded answer, or raise with every problem so one retry can fix them all."""
+    draft = draft.model_copy(update={"answer": standard_markers(draft.answer)})
     # A citation with no marker supports nothing the reader sees, so it's dropped, not an error.
     markers = used_markers(draft.answer)
     kept = [citation for citation in draft.citations if citation.number in markers]
     forgot_markers = bool(draft.citations) and not kept and not draft.insufficient_evidence
     problems = [] if draft.answer.strip() else ["The answer is empty."]
     if forgot_markers:
-        problems.append("The answer has no [n] markers. Put one straight after each claim it supports.")
+        problems.append(missing_marker_problem(draft))
     else:
         problems += evidence_problems(draft.model_copy(update={"citations": kept}), searches_run)
     draft = draft.model_copy(update={"citations": kept})
@@ -262,11 +303,15 @@ def validate(
     found = {citation.number: find_passage(ledger, citation.chunk_id) for citation in kept}
     # With no markers the citations were just dropped, so every figure would look unsourced and
     # send the model off to search again when it only needs to add markers.
+    missing: set[str] = set()
     if not forgot_markers:
         cited = {number: p for number, p in found.items() if p}
-        problems += figure_problems(draft.answer, cited, draft.insufficient_evidence)
+        figure_issues, missing = figure_problems(draft.answer, cited, draft.insufficient_evidence)
+        problems += figure_issues
     if problems:
-        raise GroundingError(problems)
+        # One problem with figures missing means the unsourced-figure problem is the only one.
+        only_figures = draft.insufficient_evidence and missing and len(problems) == 1
+        raise GroundingError(problems, frozenset(missing) if only_figures else frozenset())
 
     passages = [find_passage(ledger, citation.chunk_id) for citation in kept]
     citations = [

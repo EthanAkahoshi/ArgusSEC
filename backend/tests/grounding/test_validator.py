@@ -4,7 +4,14 @@ from datetime import date
 import pytest
 
 from app.assistant.outputs import Citation, DraftAnswer
-from app.grounding.validator import MAX_UNCITED_REFUSAL_CHARS, GroundingError, validate
+from app.grounding.validator import (
+    MAX_UNCITED_REFUSAL_CHARS,
+    NEUTRAL_REFUSAL,
+    GroundingError,
+    standard_markers,
+    validate,
+    without_sentences,
+)
 from app.retrieval.queries import SourcePassage
 
 TABLE = (
@@ -122,14 +129,45 @@ def test_quote_formatting_differences_are_accepted(content, quote):
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        ("No markers here.", "no [n] markers"),
+        ("No markers here.", "No marker in the answer matches a citation ([1])"),
         ("Income rose [1] and fell [2].", "[2] has no citation"),
-        ("Income rose [1] and [1, 2].", "separately"),
+        ("Income rose [1] and [1-2].", 'not "[1-2]"'),
     ],
 )
 def test_markers_and_citations_must_match(answer, expected):
     source = passage()
     assert expected in problems(draft_citing(source, answer=answer), ledger_of(source))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["Income rose [1, 2].", "Income rose [1,2].", "Income rose [1; 2].", "Income rose [^1][^2].",
+     "Income rose 【1】【2】.", "Income rose 【1†source】【2†source】."],
+)
+def test_unambiguous_marker_variants_become_standard_markers(answer):
+    source = passage()
+    citations = [Citation(number=n, chunk_id=str(source.chunk_id), quote=ROW) for n in (1, 2)]
+    result = validate(DraftAnswer(answer=answer, citations=citations), ledger_of(source), 1)
+    assert result.answer == "Income rose [1][2]."
+    assert [c.number for c in result.citations] == [1, 2]
+
+
+def test_years_and_figures_in_brackets_are_not_markers():
+    assert standard_markers("In [2023, 2024] it was [1,234].") == "In [2023, 2024] it was [1,234]."
+
+
+def test_missing_markers_message_shows_a_fix_built_from_the_answer():
+    source = passage()
+    found = problems(draft_citing(source, answer="Income rose (1). It fell later."), ledger_of(source))
+    assert 'For example: "Income rose (1) [1]."' in found
+    assert 'If "(1)" is meant as a marker' in found
+
+
+def test_markers_that_match_no_citation_number_name_the_citation_numbers():
+    source = passage()
+    citation = Citation(number=2, chunk_id=str(source.chunk_id), quote=ROW)
+    found = problems(DraftAnswer(answer="Income rose [1].", citations=[citation]), ledger_of(source))
+    assert "matches a citation ([2])" in found and "Marker [1] has no citation" in found
 
 
 def test_duplicate_citation_number_is_rejected():
@@ -364,7 +402,7 @@ def test_figures_with_no_source_or_working_are_rejected(answer, figure):
 def test_missing_markers_are_not_also_reported_as_unsourced_figures():
     source = passage()
     found = problems(draft_citing(source, answer="Income was $24,967 million."), ledger_of(source))
-    assert "no [n] markers" in found
+    assert "No marker in the answer" in found
     assert "no cited passage" not in found
 
 
@@ -379,6 +417,31 @@ def test_refusal_with_an_unsourced_figure_is_told_to_remove_it_not_search():
     found = problems(refusal, {})
     assert "281,724" in found and "remove them" in found
     assert "Search for the passage" not in found
+
+
+def grounding_error(draft: DraftAnswer, ledger: dict) -> GroundingError:
+    with pytest.raises(GroundingError) as error:
+        validate(draft, ledger, 1)
+    return error.value
+
+
+def test_refusal_whose_only_problem_is_unsourced_figures_marks_them_removable():
+    refusal = DraftAnswer(answer="No App Store figure. Services were $96,169 million.", citations=[], insufficient_evidence=True)
+    assert grounding_error(refusal, {}).removable == {"96,169"}
+
+
+def test_unsourced_figures_are_never_removable_from_a_non_refusal_or_with_other_problems():
+    source = passage()
+    answer = draft_citing(source, answer="Sales were $271,883 million [1].")
+    assert not grounding_error(answer, ledger_of(source)).removable
+    refusal = draft_citing(source, "$14,877", answer="Sales were $271,883 million [1].", insufficient_evidence=True)
+    assert not grounding_error(refusal, ledger_of(source)).removable
+
+
+def test_removing_sentences_keeps_the_rest_and_its_lines():
+    answer = "No App Store figure. Services were $96,169 million.\n- Growth came from ads [1]."
+    assert without_sentences(answer, frozenset({"96,169"})) == "No App Store figure.\n- Growth came from ads [1]."
+    assert without_sentences("Services were $96,169 million.", frozenset({"96,169"})) == NEUTRAL_REFUSAL
 
 
 def test_answer_with_an_unsourced_figure_is_still_told_to_search():
