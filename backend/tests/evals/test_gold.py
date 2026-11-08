@@ -196,6 +196,18 @@ def test_right_source_counts_an_answer_with_one_on_target_citation():
     assert "Right-source answers:  1/2 (50%)" in text
 
 
+def test_confidently_wrong_counts_unflagged_misses_but_not_refusals_or_failures():
+    base = {"seconds": 1.0, "input_tokens": 1, "output_tokens": 1, "uncited_figures": 0, "citations": []}
+    records = [
+        base | {"question_id": "a", "kind": "figure", "status": "answered", "refused": False, "correct": False},
+        base | {"question_id": "b", "kind": "figure", "status": "answered", "refused": True, "correct": False},
+        base | {"question_id": "c", "kind": "figure", "status": "answered", "refused": False, "correct": True},
+        base | {"question_id": "d", "kind": "figure", "status": "grounding", "refused": False, "correct": False},
+    ]
+    text = chr(10).join(summary(records, []))
+    assert "Confidently wrong:     1/3 (33%)" in text
+
+
 def test_searches_in_keeps_only_search_calls():
     response = ModelResponse(
         parts=[

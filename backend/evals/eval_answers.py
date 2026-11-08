@@ -142,6 +142,8 @@ def summary(records: list[dict], grades: list[dict]) -> list[str]:
     lines += [
         f"Correct, all:          {count(records, lambda r: r['correct'])}",
         f"Wrongly refused:       {count(answerable, lambda r: r['refused'])}",
+        # Worse than a refusal: shown as a full answer, but the expected figures or terms are missing.
+        f"Confidently wrong:     {count(answered_answerable, lambda r: not r['refused'] and not r['correct'])}",
         f"Right-source answers:  {count(answered_answerable, lambda r: any(c['on_target'] for c in r['citations']))}",
         f"Answers with uncited figures: {count(answered, lambda r: r['uncited_figures'] > 0)}",
     ]

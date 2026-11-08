@@ -120,6 +120,25 @@ Rules for this file:
 - **Verdict:** it does what it was meant to, removing the cutoff-fragile misses and the wrong refusals, but on 3 runs per question the overall accuracy change is within noise. The cost is +16% median tokens. On branch `search-k-8`. Separate open issue: refusal questions can loop until a limit and burn tokens.
 - **Interview angle:** the fix came from replaying the agent's real queries rather than the eval's question text. That's why this test predicted the result and the neighbor-year test didn't.
 
+### 6. Figure labeling rule and a "confidently wrong" metric *(dev run pending)*
+
+- **Problem:** in the rejected neighbor-year run (`dev-20261108-021000`), `cmp-capex-2024` answered "Microsoft's fiscal 2024 additions to property and equipment were $48.1 billion" in 2 of 3 runs. The correct figure is $44,477 million, from the cash flow statement row `| Additions to property and equipment | (44,477) | (28,107) | (23,886) |`. The agent hadn't retrieved that row, so it subtracted the property-and-equipment balance "Total, at cost" (212,012 − 163,892 = 48,120) and labelled the difference as additions. The gap to Alphabet ($52,535 million) came out as $4,415 million instead of $8,058 million.
+- **Why the validator passed it:** both inputs were in the quoted rows and the subtraction was right. It can't tell that a change in a balance isn't additions.
+- **By doing** (on branch `search-k-8`, not yet committed):
+  - Two lines under Citing in `backend/app/assistant/instructions.md`: label each figure with the name its own row or sentence uses, and never give a related figure the name of the one asked for (a change in a balance is not additions or purchases). If the figure asked for can't be found, say so and set `insufficient_evidence` to true. A closely related figure may still be given on its own line under its own label, saying how it differs and showing its main components.
+  - A new eval metric, **confidently wrong**: answerable questions that were answered, not flagged as incomplete, and still missing the expected figures or terms. It's worse than a refusal because the analyst is shown a full answer. Added to `backend/evals/eval_answers.py` with a unit test.
+- **Baselines**, re-scored from existing run files at no cost:
+
+  | Run | Split | Confidently wrong |
+  |---|---|---|
+  | `dev-20261108-004931` (locked, 6 slots) | dev | 0/141 |
+  | `dev-20261108-024735` (8 slots) | dev | 2/141: `aapl-buyback-2024` answered in shares, `cmp-googl-cloud` gave only the change |
+  | `test-20261108-010804` (locked) | held-out | 3/137: `amzn-capex-2024` gave net capex (77,658) instead of gross (82,999) in all 3 runs |
+
+- **Expectation:** this shouldn't raise accuracy and may lower it slightly, because an answer flagged as incomplete is scored as a miss even when its figures are right. That already happened once to `nvda-arm`. It's intended: an honest partial answer still counts as a miss for accuracy. The goal is fewer confidently wrong answers, not higher accuracy.
+- **Caveat:** the problem was found on a dev question, so any change on dev is tuned on.
+- **Result:** the dev run is in progress. It will be compared with `dev-20261108-024735` on accuracy, confidently wrong, wrongly refused and tokens.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **91% (49/54) on a held-out evaluation** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
