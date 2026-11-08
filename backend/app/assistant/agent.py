@@ -38,6 +38,15 @@ logger = structlog.get_logger()
 # model loops between retrying it and being told to search before refusing.
 TICKERS = ("AAPL", "AMZN", "GOOGL", "MSFT", "NVDA")
 UNKNOWN_TICKER = f"No filings for that ticker. The filings cover only {', '.join(TICKERS)}."
+FIRST_YEAR, LAST_YEAR = 2021, 2025
+# Without this, a search for FY2030 returned "No passages found.", so the model searched FY2025 and
+# drafted around its figures until citation retries or the request limit ran out (ref-future-year).
+NO_LATER_FILING = (
+    "No filings for {years}: the latest filings are for fiscal {last}, and no later 10-K exists. "
+    "Figures from other years don't answer a question about {years}, so say {years} isn't in the filings."
+)
+# A 10-K reports earlier years as comparatives, so FY2021's covers FY2020 and FY2019.
+NO_EARLIER_FILING = "No filing for {years}; searched FY{first} instead, whose 10-K reports earlier years as comparatives."
 
 # At 6, 17 expected passages sat in the last two slots of the agent's own searches; 8 finds 164/165.
 SEARCH_K = 8
@@ -115,14 +124,32 @@ async def search_filings(
     deps.searches += 1
     if ticker and ticker not in TICKERS:
         return UNKNOWN_TICKER
+    notes = []
+    if fiscal_years:
+        fiscal_years, notes = covered_years(fiscal_years)
+        if not fiscal_years:
+            return notes[0]
     tickers = [ticker] if ticker else None
     earlier = repeat_search_fallback(deps, ticker, fiscal_years)
     passages = await retriever.search(
         deps.engine, deps.openai, query, tickers, fiscal_years, k=SEARCH_K, earlier_years=earlier
     )
     if earlier and passages:
-        return f"{EARLIER_NOTE.format(year=earlier[0])}\n\n{recorded(deps, passages)}"
-    return recorded(deps, passages)
+        notes.append(EARLIER_NOTE.format(year=earlier[0]))
+    return "\n\n".join([*notes, recorded(deps, passages)])
+
+
+def covered_years(fiscal_years: list[int]) -> tuple[list[int], list[str]]:
+    """The years that have filings, with a note for each requested year that doesn't."""
+    later = sorted({year for year in fiscal_years if year > LAST_YEAR})
+    earlier = sorted({year for year in fiscal_years if year < FIRST_YEAR})
+    years = sorted({max(year, FIRST_YEAR) for year in fiscal_years if year <= LAST_YEAR})
+    notes = []
+    if later:
+        notes.append(NO_LATER_FILING.format(years=", ".join(f"FY{year}" for year in later), last=LAST_YEAR))
+    if earlier:
+        notes.append(NO_EARLIER_FILING.format(years=", ".join(f"FY{year}" for year in earlier), first=FIRST_YEAR))
+    return years, notes
 
 
 def repeat_search_fallback(deps: AgentDeps, ticker: str | None, fiscal_years: list[int] | None) -> list[int] | None:
@@ -136,7 +163,8 @@ def repeat_search_fallback(deps: AgentDeps, ticker: str | None, fiscal_years: li
     key = (ticker, tuple(sorted(set(fiscal_years))))
     repeat = key in deps.searched
     deps.searched.add(key)
-    return [min(fiscal_years) - 1] if repeat else None
+    previous = min(fiscal_years) - 1
+    return [previous] if repeat and previous >= FIRST_YEAR else None
 
 
 @agent.tool

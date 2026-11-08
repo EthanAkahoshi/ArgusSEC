@@ -205,6 +205,23 @@ Rules for this file:
 - **Lesson worth quoting in interviews: the noise floor.** Two runs that are identical for 163 of 168 answers scored 166 and 163. **About ±3 runs (2%) is noise** for this eval at 3 runs per question, so earlier dev differences of that size aren't real gains or losses either.
 - **Verdict:** keep. It's deterministic, costs nothing on normal questions, and fixes a confirmed failure mechanism. To prove it, add dev questions whose answer is only in the previous year's filing (subsequent events, outlook), then run them with and without the fallback.
 
+### 9. Push to 95%: round 1, three fixes from a team of agents *(built; dev run in progress)*
+
+- **Goal:** 54 or more of 56 dev questions correct on all 3 runs (≥95%), in two dev runs in a row, because the noise floor is about ±3 runs. At most 4 dev runs. The held-out 49/54 isn't the target, because tuning against it would make it worthless.
+- **Baseline:** `dev-20261108-040050`, 52/56 questions on all 3 runs, 163/168 runs.
+- **By doing:** three agents in parallel, each fixing one cause of that run's misses, each limited to its own files:
+  1. **Instructions** (`instructions.md`). Two edits:
+     - `cmp-googl-cloud` had answered with only the change. A change question now needs the figure for each period plus the change, each cited, with a search for the figures if the agent only has the change sentence.
+     - `nvda-arm` had given a correct answer but flagged it as incomplete. `insufficient_evidence` is now only for gaps in what the question asks, not for extra detail it didn't ask for.
+  2. **Question wording** (`gold.jsonl`, dev only). `aapl-buyback-2024` now asks "How much did Apple spend repurchasing…" instead of "How much of its common stock…", which could fairly mean a share count. Key unchanged.
+  3. **Out-of-range years** (`agent.py`, 4 new tests).
+     - **Problem:** a search for FY2030 used to return "No passages found." with no reason. The agent then drafted around FY2025 figures until citation retries ran out: `ref-future-year`, which used 90k tokens and ended in a validator failure.
+     - **Years after 2025:** searches now return a clear message that no later 10-K exists and that other years' figures don't answer the question.
+     - **Years before 2021:** these now search FY2021, whose 10-K reports earlier years as comparatives.
+     - **The fallback** can no longer add a year before 2021.
+- **Not fixed:** `ref-forecast` and `ref-amzn-capex-2027` still hit the request limit (about 150k tokens) in some runs. Their searches only used years the filings cover. The agent's diagnosis: the validator's retry message ("search for the passage that states each one") sends a refusing agent back to searching. That's the candidate for round 2.
+- **Result:** pending.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **91% (49/54) on a held-out evaluation** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.

@@ -149,6 +149,37 @@ def test_company_outside_the_filings_can_be_refused_after_one_search(calls):
     assert calls == []
 
 
+def test_year_after_the_filings_is_refused_without_touching_retrieval(calls):
+    script = Script([search(ticker="MSFT", fiscal_years=[2030])], [search(ticker="MSFT", fiscal_years=[2030])], REFUSAL)
+    assert run(script).insufficient_evidence
+    assert calls == []
+    returned = [part.content for part in script.parts(ToolReturnPart)]
+    assert returned[0] == returned[1]
+    assert "No filings for FY2030" in returned[0] and "isn't in the filings" in returned[0]
+
+
+def test_years_after_the_filings_are_dropped_and_named(calls):
+    script = Script([search(ticker="NVDA", fiscal_years=[2027, 2025, 2026])], draft(SOURCE.chunk_id))
+    run(script)
+    assert calls == [("search", ["NVDA"], [2025])]
+    [returned] = script.parts(ToolReturnPart)
+    assert returned.content.startswith("No filings for FY2026, FY2027:")
+    assert TABLE in returned.content
+
+
+def test_years_before_the_filings_search_the_first_filing(calls):
+    script = Script([search(ticker="AAPL", fiscal_years=[2019, 2020, 2022])], draft(SOURCE.chunk_id))
+    run(script)
+    assert calls == [("search", ["AAPL"], [2021, 2022])]
+    assert "No filing for FY2019, FY2020; searched FY2021" in script.parts(ToolReturnPart)[0].content
+
+
+def test_repeat_search_of_the_first_year_adds_no_earlier_year(calls):
+    again = search(ticker="GOOGL", fiscal_years=[2021])
+    run(Script([again], [again], draft(SOURCE.chunk_id)))
+    assert calls == [("search", ["GOOGL"], [2021]), ("search", ["GOOGL"], [2021])]
+
+
 def test_read_chunk_adds_to_the_ledger(calls):
     chunk_id = str(SOURCE.chunk_id)
     run(Script([ToolCallPart("read_chunk", {"chunk_id": chunk_id})], draft(SOURCE.chunk_id)))
