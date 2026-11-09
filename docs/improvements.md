@@ -420,7 +420,11 @@ Rules for this file:
 
 - **The 5 misses:**
   - **3 are the system's errors, all reasoning, none retrieval:** a wrong ratio (AMD quick ratio stated as 1.9x; its own cited inputs give 1.57), a self-contradicting answer (AMD segment growth), and the total separation cost given where the question asked for the remaining cost (Pfizer).
-  - **2 have doubtful gold answers:** MGM's "Adjusted EBIT is negative, so 0" and Pfizer's "Yes, it's spinning off Upjohn" (the 10-Q describes the 2020 spin-off). The system's Pfizer answer is arguably right. Counting it gives 10/14.
+  - **MGM is the system's error too** (first logged as a doubtful gold, corrected on 2026-11-08). The release gives Adjusted EBITDAR 3,497,254, rent 1,950,566 and D&A 3,482,050, so Adjusted EBIT = −1,935,362 thousand. The gold "negative, so 0" is right, and the models' EBITDAR-based ratio is wrong.
+  - **1 is a confirmed gold error:** Pfizer `02419`'s "Yes, it's spinning off Upjohn".
+    - The 10-Q says the spin-off was completed in November 2020 ("we and Mylan completed the transaction to spin-off our Upjohn Business", p.37; "the 2020 spin-off", p.14; "spun-off on November 16, 2020", p.6).
+    - The gold's cited passage (p.41, the $700M separation cost) is leftover cost from that spin-off, so the system's "no" is right.
+    - Each grading sheet now has an `adjudicated` column: the official key, except for confirmed gold errors. **Adjudicated: 10/14.**
 - **The grounding validator gets arithmetic wrong in both directions:** it rejected a correct three-figure sum (finding above) and let through a wrong ratio (1.9x).
 - **Caveats:** 14 questions from 4 documents chosen for their tables, a 4-document store, an in-memory search, and grading by Claude, not by hand. One run per question. Not comparable with published FinanceBench scores.
 
@@ -460,9 +464,9 @@ Rules for this file:
 - **What gpt-5.4 fixed:** AMD segments (Data Center, where mini named Client in both its runs) and AMD cash flows. It also included the $2M related-party receivables in the quick ratio, as the gold does.
 - **What it didn't:**
   - Pfizer remaining cost: both models gave the $700M total.
-  - MGM: gpt-5.4 now says plainly that Adjusted EBIT isn't reported and labels its 5.88x as EBITDAR-based. That is honest, but still not the gold "0".
+  - MGM: gpt-5.4 now says plainly that Adjusted EBIT isn't reported and labels its 5.88x as EBITDAR-based. That is honest but wrong: Adjusted EBIT can be worked out from the release (EBITDAR − rent − D&A = −1,935,362 thousand), and the gold "0" is right.
   - Pfizer spin-off: disputed gold.
-  - All 3 remaining misses have a doubtful gold answer.
+  - Of the 3 remaining misses, MGM is a real model error (a related figure used in place of the one asked for). Pfizer remaining cost has a gold that misreads its source (77.78 = 700 / 0.9 − 700, treating $700M as the 90% incurred); the right answer is about $70M. Pfizer spin-off has a confirmed gold error, so adjudicated, gpt-5.4 scores **12/14** and mini 10/14.
 - **Cost:** about 2.5× the latency. The price per token is higher too; it isn't measured here.
 - **Caveats:** one run per model on 14 questions, so 2 questions is within run-to-run noise. Claude graded, not a person.
 
