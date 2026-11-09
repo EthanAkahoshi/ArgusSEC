@@ -399,6 +399,31 @@ Rules for this file:
   - **Plan changes:** the 300-page cap would have rejected 4 FinanceBench documents, so the page cap becomes 660 (largest plus 20%) and the chunk cap stays 1,000 (largest is 794).
 - **Caveats:** I chose and scored the figures myself, not blind, from 4 documents out of 84. Memory is Windows peak working set; the Fargate size must be re-measured on Linux in stage 2.
 
+### 16. FinanceBench preview harness *(measured once: 9/14 against the gold key)*
+
+- **Accomplished so far:** a FinanceBench run on the 14 questions over the 4 phase 0 documents, with no database change and no app code change.
+- **By doing:** `backend/evals/financebench.py` holds the chunks in memory, embeds them once (cached in `data/financebench/embeddings/`), and fuses cosine and BM25 rankings with the app's own `reciprocal_rank_fusion` and `bm25.rank`. A separate agent copy uses the app's model, `DraftAnswer` output and grounding validator. Its instructions are `instructions.md` with the five-company rule swapped for a document list and a `document` filter. Tests: `tests/evals/test_financebench.py`.
+- **Not the FinanceBench score:** the search is in memory, keyword search doesn't stem, and the store holds 4 documents instead of 84.
+- **Found so far:**
+  - The grounding validator rejected a correct three-figure sum. AMD's quick assets, 4,835 + 1,020 + 4,126 = 9,981, were rejected 3 times and the answer failed (`financebench-preview-20261109-032647`). The live app has the same validator, and FinanceBench asks for many multi-input calculations.
+  - On the rerun, the same question was answered correctly (quick ratio about 1.6x against the gold 1.57, citing the evidence page), at 22,353 input tokens. The other 13 questions failed with OpenAI 429 "no credits remaining" (`financebench-preview-20261109-032710`).
+- **Result** (`financebench-preview-20261109-034352`, `gpt-5.4-mini`, graded by Claude against the gold key in `..._grading.csv`):
+
+  | Measure | Result |
+  |---|---|
+  | Correct against the gold key | **9/14 (64%)** |
+  | Evidence page retrieved | 13/14 |
+  | Evidence page cited | 12/14 |
+  | Completed without a failure | 14/14 |
+  | Latency | p50 4.0s, p95 6.1s |
+  | Tokens per answer | 12,913 in, 395 out |
+
+- **The 5 misses:**
+  - **3 are the system's errors, all reasoning, none retrieval:** a wrong ratio (AMD quick ratio stated as 1.9x; its own cited inputs give 1.57), a self-contradicting answer (AMD segment growth), and the total separation cost given where the question asked for the remaining cost (Pfizer).
+  - **2 have doubtful gold answers:** MGM's "Adjusted EBIT is negative, so 0" and Pfizer's "Yes, it's spinning off Upjohn" (the 10-Q describes the 2020 spin-off). The system's Pfizer answer is arguably right. Counting it gives 10/14.
+- **The grounding validator gets arithmetic wrong in both directions:** it rejected a correct three-figure sum (finding above) and let through a wrong ratio (1.9x).
+- **Caveats:** 14 questions from 4 documents chosen for their tables, a 4-document store, an in-memory search, and grading by Claude, not by hand. One run per question. Not comparable with published FinanceBench scores.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
