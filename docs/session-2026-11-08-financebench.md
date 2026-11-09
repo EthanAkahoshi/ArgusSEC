@@ -86,7 +86,7 @@ What we did today, where everything stands, and how to pick up tomorrow. The mea
 | 2: 3M, Activision, Adobe (not tuned on) | 10/14 | 9/14 |
 | **Total** | **19/28 (68%), 20 adjudicated** | **19/28 (68%), 21 adjudicated** |
 
-- **Search is not the problem:** the right evidence page was retrieved for 54 of the 56 graded answers across both models' latest runs.
+- **Search is not the problem:** the right evidence page was retrieved for 52 of the 56 answers across both models' latest runs.
 - **The misses are reasoning:** wrong inputs (a quick ratio without receivables), ignored qualifiers ("exclude M&A"), backwards comparisons, total vs remainder.
 - **The models tie on 28 questions.** Noise is larger than the gap: 3 of 14 answers flipped between identical runs. Settle it with 3 runs on the full 150.
 
@@ -100,7 +100,7 @@ What we did today, where everything stands, and how to pick up tomorrow. The mea
 ## Open questions for you
 
 1. **Answering model:** mini or `gpt-5.4`. They're tied so far; `gpt-5.4` is about 2× slower and pricier per token.
-2. **Grading 150 answers:** Claude grades them, or an OpenAI judge model calibrated against the 70 answers already graded by hand.
+2. **Grading 150 answers:** Claude grades them, or an OpenAI judge model calibrated against the 98 answers Claude has already graded (7 runs × 14).
 3. **A FinanceBench dev/test split by company:** dev about 50 questions, including the 7 companies already seen; test about 100, run once on frozen code.
 4. **Whether to write the 6–10 "remaining"-type probe questions** from your own 10-Ks, to test the prompt edits properly.
 
