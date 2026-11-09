@@ -31,6 +31,8 @@ pnpm-debug.log*
 /data/markdown/*
 !/data/markdown/.gitkeep
 /data/chunks/*
+# FinanceBench PDFs and questions: the repo names no license, so never commit them.
+/data/financebench/
 *.parquet
 
 # IDE / OS

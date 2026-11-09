@@ -9,7 +9,7 @@ Stage 1 builds the parts both stages need (schema, owner-scoped search, the agen
 
 This plan came out of a three-architect design review on 2026-11-08, then four rounds of user decisions. History is in §14.
 
-**Status:** not started. Run the phase 0 gate first (§8).
+**Status:** phase 0 passed on 2026-11-08 (§8.1, `docs/improvements.md` entry 15). Stage 1 is next.
 
 ## 1. Constraints
 
@@ -239,6 +239,26 @@ Run this before any other work. It confirms Docling is good enough on PDFs and s
   - **At least 13/15 attributable:** build stage 1.
   - **Fewer:** stop and report to the user. The FinanceBench number would mostly measure extraction errors.
 
+### 8.1 Result (2026-11-08): passed
+
+Scripts: `data/download_financebench.py` and `data/financebench_gate.py`. Outputs are in `data/financebench/gate/` (gitignored).
+
+| Measure | Result |
+|---|---|
+| Attributable figures | **16/16** (15 sampled + 1 added for a third split-table case); 3 split-table cases, all with the header repeated in the continuation chunk |
+| Rows with a cell count unlike their header | **0 of 4,043**, across the 4 converted documents |
+| FinanceBench set | 150 questions, 84 PDFs, 32 companies, 12,013 pages |
+| Largest document | PepsiCo FY2021 10-K: 549 pages, 794 chunks, 746 s, peak 6.4 GB |
+| Speed | 1.4–7.2 s/page on a 16-core PC (table-dense pages slowest; runs overlapped, so inflated) |
+| Peak memory | 1.9–6.4 GB (Windows peak working set) |
+| Page offset | Docling page = FinanceBench `evidence_page_num` + 1, confirmed |
+
+**Settings from this result:**
+- **Page cap: 660** (549 plus 20%). The old 300 would have rejected 4 FinanceBench documents.
+- **Chunk cap: 1,000** (794 is the largest).
+- **Overnight conversion:** about 12,000 pages at about 1.5–2 s/page for 10-Ks is roughly 5–7 hours in one process. This PC has 32 GB, so 3 processes in parallel fit even with PepsiCo's 6.4 GB peak.
+- **Stage 2 sizing (provisional):** 1.5× the 6.4 GB peak is about 10 GB, so a 2 vCPU / 10-12 GB task. `UPLOAD_TIMEOUT_SECONDS` must be measured on that task size, since this PC is much faster than 2 vCPUs.
+
 ## 9. Capacity at 20 concurrent users (stage 2)
 
 | Area | Risk | What to do |
@@ -335,7 +355,7 @@ Never invent numbers. Log each measured result in `docs/improvements.md`, naming
 1. **FinanceBench accuracy on PDFs.** Metric: [TO MEASURE]% correct and [TO MEASURE]% refused on the 150-question open-source sample, shared-store setting, with evidence retrieved on [TO MEASURE]% and cited on [TO MEASURE]%, and $[TO MEASURE] per answer. The judge's agreement with hand grades is [TO MEASURE]/20. Stage 1.
 2. **Found and closed an existing hole that let any signed-in user read the whole document store over the REST API.** Metric: [TO MEASURE] rows readable before migration 1, 0 after. Take the count **before** migrating. Stage 1.
 3. **No change to public answers or eval cost.** Metric: the prompt and tool snapshot test passes with `owner_id=None` (baselines: 56/56 dev, 91% held-out). Stage 1.
-4. **Validated Docling on PDFs with a pre-registered table-attribution test.** Metric: [TO MEASURE]/15 attributable figures, plus cell-count mismatches, time per page and peak RSS. Phase 0.
+4. **Validated Docling on PDFs with a pre-registered table-attribution test.** Metric: 16/16 attributable figures and 0 of 4,043 table rows with mismatched cells; 1.4–7.2 s/page and a 6.4 GB peak on the largest document (§8.1). Phase 0, done.
 5. **Private per-account documents with zero cross-tenant leaks.** Metric: 0 leaks across [TO MEASURE: N] read paths, from the integration canary tests. Stages 1-2.
 6. **Scale-to-zero document ingest on AWS Fargate, with a least-privilege worker.** Metric: $0 idle cost, $[TO MEASURE] of compute per upload, upload-to-ready p50/p95 [TO MEASURE], and chat time to first token during an upload [TO MEASURE] versus without. Stage 2.
 7. **Cost bounded per user and per document.** Metric: embedding tokens and $ per 10-K [TO MEASURE], and over-cap requests rejected with $0 spend (asserted in tests). Stage 2.

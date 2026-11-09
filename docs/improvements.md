@@ -383,6 +383,22 @@ Rules for this file:
   - It was graded by Claude, not by hand. `sheet.csv` is untouched for a blind hand grade.
   - The rule is strict: it judges each citation alone, so a comparison sentence whose two citations together support it still counts as unsupported for each citation. That points to a fix: one citation per figure in comparison sentences.
 
+### 15. Docling PDF extraction gate for FinanceBench *(phase 0 of `docs/pdf-uploads-plan.md`; passed)*
+
+- **Accomplished:** confirmed that Docling's PDF pipeline keeps table figures attributable to the right period before building PDF ingest, and sized the ingest caps from the real FinanceBench documents instead of guessing.
+- **Measured by:** a scoring rule fixed in the plan before any run. A figure is attributable only if its chunk holds the header row and the figure's row, the row has one cell per period, and the figure sits in its gold period's column. Gold values come from FinanceBench's evidence pages; the 16th figure was checked against the raw PDF text.
+- **By doing:**
+  - `data/download_financebench.py` fetched the 150-question open-source sample and the 84 PDFs it references (32 companies, 159 MB).
+  - `data/financebench_gate.py` counted pages with pypdfium2, then ran Docling (`do_ocr=False`, tables on) and the corpus chunker (HybridChunker, Markdown tables, 512 tokens) one document per process.
+  - Gate documents: AMD FY2022 10-K, Pfizer Q2 2023 10-Q and MGM Q4 2022 earnings release, plus PepsiCo's FY2021 10-K (the largest) for timing.
+- **Result:**
+  - **16/16 figures attributable** (15 pre-chosen across 3 documents, plus 1 added to reach 3 split-table cases). Pass mark was 13/15.
+  - **0 of 4,043 table rows** across the 4 documents have a cell count unlike their header. All three split-table cases (two across chunk breaks in AMD's balance sheet and cash flow statement, one across a PDF page break in PepsiCo's cash flow statement) carry the repeated header row into the continuation chunk.
+  - Every chunk has a page number, and every chunk is at most 512 tokens. Docling's page numbers equal FinanceBench's zero-based evidence page plus 1.
+  - **Sizing:** 12,013 pages in total. The largest document is PepsiCo FY2021 at 549 pages and 794 chunks, which took 746 s (1.36 s/page) at a peak of 6.4 GB. The other gate documents ran 1.8–7.2 s/page (table-heavy pages are slower) at peaks of 1.9–3.5 GB. Measured on a 16-core Windows PC with up to 3 conversions running at once, so per-page times are inflated.
+  - **Plan changes:** the 300-page cap would have rejected 4 FinanceBench documents, so the page cap becomes 660 (largest plus 20%) and the chunk cap stays 1,000 (largest is 794).
+- **Caveats:** I chose and scored the figures myself, not blind, from 4 documents out of 84. Memory is Windows peak working set; the Fargate size must be re-measured on Linux in stage 2.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
