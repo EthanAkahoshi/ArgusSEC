@@ -1,3 +1,4 @@
+# Historical: ran at 75272e0; bm25_keyword_search/tiers and the old ts_rank_cd keyword_search were removed when A was adopted.
 """Replay every logged dev search with today's keyword ranking and BM25 variants A and B.
 
 Usage: replay_bm25.py [max_searches]   (a limit is only for a quick sanity pass)

@@ -24,15 +24,17 @@ def test_repeated_words_have_diminishing_returns():
     assert score({"addit": 1000}, 200, STATS) < idf(40, 4365) * (K1 + 1)
 
 
-def test_tiers_keep_the_exact_phrase_on_top():
-    phrase, high = uuid.uuid4(), uuid.uuid4()
+def test_match_tiers_outrank_a_higher_bm25_score():
+    phrase, all_words, high = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     rows = [
-        SimpleNamespace(
-            id=phrase, tf={"equip": 1}, length=200, phrase=True, all_words=True
-        ),
         SimpleNamespace(
             id=high, tf={"addit": 3}, length=200, phrase=False, all_words=False
         ),
+        SimpleNamespace(
+            id=all_words, tf={"equip": 1}, length=200, phrase=False, all_words=True
+        ),
+        SimpleNamespace(
+            id=phrase, tf={"equip": 1}, length=800, phrase=True, all_words=True
+        ),
     ]
-    assert rank(rows, STATS, tiers=True) == [phrase, high]
-    assert rank(rows, STATS, tiers=False) == [high, phrase]
+    assert rank(rows, STATS) == [phrase, all_words, high]

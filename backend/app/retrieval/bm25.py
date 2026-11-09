@@ -35,13 +35,12 @@ def score(term_frequency: dict[str, int], length: int, stats: CorpusStats) -> fl
     )
 
 
-def rank(rows: Iterable[Any], stats: CorpusStats, tiers: bool) -> list[uuid.UUID]:
-    """rows have .id .tf .length .phrase .all_words (SQLAlchemy Rows do). Best first.
-    tiers=True sorts by (phrase, all_words, score); tiers=False by score alone.
+def rank(rows: Iterable[Any], stats: CorpusStats) -> list[uuid.UUID]:
+    """rows have .id .tf .length .phrase .all_words (SQLAlchemy Rows do). Best first,
+    by (phrase, all_words, score): BM25 only orders chunks within a match tier.
     Ties keep input order, so SQL's ORDER BY id makes the ranking repeatable."""
 
     def key(row: Any) -> tuple:
-        bm25 = score(row.tf, row.length, stats)
-        return (row.phrase, row.all_words, bm25) if tiers else (bm25,)
+        return (row.phrase, row.all_words, score(row.tf, row.length, stats))
 
     return [row.id for row in sorted(rows, key=key, reverse=True)]

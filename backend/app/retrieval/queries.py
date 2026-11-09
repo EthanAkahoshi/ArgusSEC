@@ -93,36 +93,10 @@ def keyword_terms(
 
 def or_tsquery(query: str):
     # plainto_tsquery ANDs every word, so a whole question matches almost nothing. OR the
-    # stemmed lexemes instead and let ts_rank_cd favour chunks that cover more of them.
+    # stemmed lexemes instead and let BM25 favour chunks that cover more of them.
     return func.replace(
         func.plainto_tsquery("english", query).cast(Text), "&", "|"
     ).cast(TSQUERY)
-
-
-async def keyword_search(
-    connection: AsyncConnection,
-    query: str,
-    k: int,
-    tickers: list[str] | None = None,
-    fiscal_years: list[int] | None = None,
-) -> list[uuid.UUID]:
-    terms = keyword_terms(
-        query, filtered_by_ticker=bool(tickers), filtered_by_year=bool(fiscal_years)
-    )
-    tsquery = or_tsquery(terms)
-    matches = DocumentChunk.search_vector.op("@@")
-    statement = (
-        _filtered(select(DocumentChunk.id), tickers, fiscal_years)
-        .where(matches(tsquery))
-        # ts_rank_cd has no idea which words are rare, so it can't favour a whole phrase alone.
-        .order_by(
-            matches(func.phraseto_tsquery("english", terms)).desc(),
-            matches(func.plainto_tsquery("english", terms)).desc(),
-            func.ts_rank_cd(DocumentChunk.search_vector, tsquery).desc(),
-        )
-        .limit(k)
-    )
-    return list((await connection.scalars(statement)).all())
 
 
 # shortcut: stats load once per process, so a re-ingest needs a restart; move to app.state if ingest ever runs in-process.
@@ -183,20 +157,19 @@ def bm25_candidates(
     )
 
 
-async def bm25_keyword_search(
+async def keyword_search(
     connection: AsyncConnection,
     query: str,
     k: int,
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
-    tiers: bool = True,
 ) -> list[uuid.UUID]:
     terms = keyword_terms(
         query, filtered_by_ticker=bool(tickers), filtered_by_year=bool(fiscal_years)
     )
     stats = await corpus_stats(connection)
     rows = await connection.execute(bm25_candidates(terms, tickers, fiscal_years))
-    return bm25.rank(rows, stats, tiers)[:k]
+    return bm25.rank(rows, stats)[:k]
 
 
 def _passages() -> Select:
