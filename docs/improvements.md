@@ -486,6 +486,31 @@ Rules for this file:
   - 3M capital intensity: answered "yes" (gold "no"), after hedging in run 1.
   - Adobe margins: "Yes, improved" next to its own 36.8% → 34.6%, after being right in run 1. The new comparison clause didn't stop it.
 - **Run-to-run noise:** 3 questions changed verdict between the two runs, which is more than the fix itself changed.
+
+### 20. gpt-5.4 on both batches with the current prompt and validator *(measured once)*
+
+- **Runs:** batch 1 `financebench-preview-20261109-064815`, batch 2 `financebench-preview-20261109-065025`. gpt-5.4, with the uncommitted prompt edits, the calculation validator and the averaging fix.
+
+  | | gpt-5.4-mini (latest) | gpt-5.4 (latest) |
+  |---|---|---|
+  | Batch 1 (AMD, MGM, PepsiCo, Pfizer) | 9/14 official, 10 adjudicated (`053410`, before the prompt edits) | 10/14 official, **12 adjudicated** |
+  | Batch 2 (3M, Activision, Adobe) | 10/14 (`064108`) | 9/14 |
+  | **Both, 28 questions** | **19/28 official (68%), 20 adjudicated (71%)** | **19/28 official (68%), 21 adjudicated (75%)** |
+
+- **What gpt-5.4 fixed:**
+  - Pfizer remaining cost, about $70M, code-checked (adjudicated only, since the key says 77.78).
+  - 3M segment growth: Consumer −0.9% organic, which mini got wrong twice.
+  - 3M quick ratio: now includes receivables (0.85x), but the gold uses current assets minus inventories (0.96x).
+- **What it got wrong:**
+  - MGM coverage: a grounding failure, then a refusal. The validator rejected a correct thousands-to-millions conversion ("$594.954 million" for a table's 594,954 in thousands), because it assumes filing tables are in millions.
+  - Pfizer regions: "International −60%" instead of the region breakdown (right in its earlier run).
+  - Activision capex: stated 1.8% where its own ratios average 1.92%. The average wasn't in `calculations`, and the loose percent check ("any matching number backs a percent") let it through.
+  - Adobe margins: "stable to slightly improving" against a decline.
+  - 3M capital intensity and 3M margin drivers.
+- **Conclusion:** on 28 questions, one run each, gpt-5.4 ties mini on the official key and leads by one question adjudicated. That is noise, not evidence. The earlier 11/14 vs 9/14 gap didn't hold up.
+- **Validator gaps found, not fixed yet:**
+  - Units in thousands (MGM, Adobe).
+  - A percent stated without its calculation passes whenever any number in the passage matches.
  The price per token is higher too; it isn't measured here.
 - **Caveats:** one run per model on 14 questions, so 2 questions is within run-to-run noise. Claude graded, not a person.
 
