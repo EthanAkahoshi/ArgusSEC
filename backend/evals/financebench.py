@@ -312,9 +312,9 @@ def searches_in(messages: list[ModelMessage]) -> list[dict]:
     return [p.args_as_dict() for p in parts if isinstance(p, ToolCallPart) and p.tool_name == "search_documents"]
 
 
-async def run_once(openai: AsyncOpenAI, store: Store, question: dict) -> dict:
+async def run_once(openai: AsyncOpenAI, store: Store, question: dict, model_name: str) -> dict:
     deps = Deps(openai, store)
-    model = OpenAIChatModel(settings.OPENAI_CHAT_MODEL, provider=OpenAIProvider(openai_client=openai))
+    model = OpenAIChatModel(model_name, provider=OpenAIProvider(openai_client=openai))
     usage = RunUsage()
     started = time.monotonic()
     result: GroundedAnswer | None = None
@@ -348,6 +348,7 @@ async def run_once(openai: AsyncOpenAI, store: Store, question: dict) -> dict:
         "status": status,
         "refused": bool(result) and (result.insufficient_evidence or not result.citations),
         "answer": result.answer if result else "",
+        "calculations": result.calculations if result else [],
         # validate() puts the full id on each citation; cited_passages drops repeats, so don't zip.
         "citations": [
             {
@@ -401,11 +402,13 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--yes", action="store_true", help="confirm the cost")
+    parser.add_argument("--model", default=settings.OPENAI_CHAT_MODEL, help="answering model; the app's by default")
+    parser.add_argument("--documents", nargs="+", help="only these converted documents; all by default")
     args = parser.parse_args()
     if not args.yes:
         parser.error("this spends money; add --yes to confirm")
 
-    doc_names = sorted(p.stem for p in GATE_DIR.glob("*.json") if p.stem != "pages")
+    doc_names = args.documents or sorted(p.stem for p in GATE_DIR.glob("*.json") if p.stem != "pages")
     lines = (DATA_DIR / "financebench_open_source.jsonl").read_text(encoding="utf-8").splitlines()
     questions = [q for q in map(json.loads, lines) if q["doc_name"] in doc_names][: args.limit]
     openai = AsyncOpenAI(api_key=settings.OPENAI_API_KEY.get_secret_value(), max_retries=8)
@@ -417,14 +420,14 @@ async def main() -> None:
         "setting": "preview: in-memory search, shared store",
         "documents": doc_names,
         "questions": len(questions),
-        "model": settings.OPENAI_CHAT_MODEL,
+        "model": args.model,
         "code": git_state(),
     }
     records = []
     with path.open("w", encoding="utf-8") as output:
         output.write(json.dumps({"meta": meta}) + "\n")
         for question in questions:
-            record = await run_once(openai, store, question)
+            record = await run_once(openai, store, question, args.model)
             records.append(record)
             output.write(json.dumps(record, ensure_ascii=False) + "\n")
             output.flush()

@@ -13,6 +13,9 @@ class Citation(BaseModel):
 class DraftAnswer(BaseModel):
     """What the model returns. It never supplies passage metadata, only ids and quotes to check."""
 
+    # Before `answer`, so the model writes its working out before the figures it states.
+    # Code evaluates each one; see validator.calculated.
+    calculations: list[str] = []
     answer: str
     citations: list[Citation]
     # The corpus can't fully answer this; may still carry citations for the part it can.

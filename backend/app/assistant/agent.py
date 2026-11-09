@@ -227,6 +227,7 @@ def grounded(ctx: RunContext[AgentDeps], draft: DraftAnswer) -> DraftAnswer:
             problems=error.problems,
             answer=draft.answer[:500],
             citations=[citation.number for citation in draft.citations],
+            calculations=draft.calculations,
             retry=ctx.retry,
         )
         # A refusal needs none of its figures, so on the last try (ref-app-store kept 96,169 through

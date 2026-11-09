@@ -1,6 +1,9 @@
+import ast
 import html
+import operator
 import re
 import uuid
+from collections.abc import Sequence
 from difflib import SequenceMatcher
 from itertools import permutations
 from typing import NamedTuple
@@ -36,6 +39,17 @@ PERCENT = re.compile(rf"(?<![\d,.])({NUMBER})\)?\s*(?:%|percent\b)", re.IGNORECA
 UNIT = {"million": 1e6, "billion": 1e9, "trillion": 1e12}
 # Filing tables are in millions, so "33,088" in a table backs "$33.1 billion" in an answer.
 TABLE_UNIT = UNIT["million"]
+# "1.57x" or "1.6 times". The "x" must touch the number and no letter may precede it, so the
+# product name "A100X" and the multiplication "281,724 × 100" aren't ratios (held-out answers had both).
+# "times" only after a decimal, so "4 times a year" isn't one either.
+RATIO = re.compile(rf"(?<![\w,.])({NUMBER})x(?!\w)|(?<![\w,.])(\d+\.\d+)\s+times\b", re.IGNORECASE)
+ARITHMETIC = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+# "%" stays, so "10% * 700" is refused rather than read as 10 * 700; the rules say to use 100.
+CALCULATION_SYMBOLS = str.maketrans({"−": "-", "×": "*", "÷": "/"} | dict.fromkeys("$,"))
+# Bounds parsing, so a pathological expression can't exhaust the parser's recursion.
+MAX_CALCULATION_CHARS = 300
+# A result may be written as it is, as a percent, or in a quote's millions, billions or trillions.
+RESULT_SCALES = (1, 100, *UNIT.values())
 # Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
 # which also removes "| - | - |" separator rows. Letters and digits are never touched.
 LAYOUT = str.maketrans(
@@ -230,11 +244,57 @@ def is_share_or_growth(claim: Figure, inputs: list[Figure]) -> bool:
     return False
 
 
-def unsupported_figures(answer: str, passages: list[SourcePassage], absent: set[str]) -> set[str]:
+def ratios_in(text: str) -> list[Figure]:
+    return [figure(m[0], m[1] or m[2]) for m in RATIO.finditer(text)]
+
+
+def evaluate(node: ast.expr) -> float:
+    """Plain arithmetic only. A name, call, power or anything else raises ValueError."""
+    match node:
+        case ast.Constant(value=int() | float() as value) if not isinstance(value, bool):
+            return float(value)
+        case ast.UnaryOp(op=ast.USub(), operand=operand):
+            return -evaluate(operand)
+        case ast.BinOp(left=left, op=op, right=right) if type(op) in ARITHMETIC:
+            return ARITHMETIC[type(op)](evaluate(left), evaluate(right))
+    raise ValueError("not plain arithmetic")
+
+
+def calculated(calculations: list[str], quotes: list[str]) -> tuple[list[tuple[str, float]], list[str]]:
+    """Each calculation with its result, worked out by code, and the problems with the rest.
+
+    Inputs must be numbers the cited quotes state, not just numbers somewhere in a passage: a
+    passage has enough numbers to reach almost any result. 1 and 100 are free, for shares.
+    """
+    quoted = {figure(n, n).value for quote in quotes for n in ANY_NUMBER.findall(quote)} | {1.0, 100.0}
+    results, problems = [], []
+    for calculation in calculations:
+        # The model appends its own "= 1.88x" (FinanceBench AMD quick ratio, wrong); code works
+        # the result out, so the claim is dropped rather than rejected as an unquoted input.
+        calculation = calculation.split("=")[0].strip()
+        label = f'Calculation "{calculation[:120]}"'
+        if strays := [n for n in ANY_NUMBER.findall(calculation) if figure(n, n).value not in quoted]:
+            problems.append(f"{label} uses {', '.join(strays)}, which no quote you cite states. Quote the row or sentence that states it.")
+            continue
+        try:
+            if len(calculation) > MAX_CALCULATION_CHARS:
+                raise ValueError("too long")
+            value = evaluate(ast.parse(calculation.translate(CALCULATION_SYMBOLS), mode="eval").body)
+        except (SyntaxError, ValueError, ZeroDivisionError, OverflowError):
+            problems.append(f"{label} isn't plain arithmetic. Use numbers from your quotes, + - * / and brackets only.")
+            continue
+        results.append((calculation, value))
+    return results, problems
+
+
+def unsupported_figures(
+    answer: str, passages: list[SourcePassage], absent: set[str], results: Sequence[float] = ()
+) -> set[str]:
     """Figures in no cited passage that also aren't worked out from figures the answer shows.
 
     A calculation needs its inputs on the page, as the rules ask, so it can be checked. Limiting it
     to the answer's own figures matters: a passage has enough numbers to reach almost any result.
+    `results` come from `calculated`, whose inputs are checked against the cited quotes.
     """
     source = "\n".join(passage.content for passage in passages)
     numbers = [figure(found, found).value for found in ANY_NUMBER.findall(source)]
@@ -242,32 +302,51 @@ def unsupported_figures(answer: str, passages: list[SourcePassage], absent: set[
     amounts = [f.value for f in amounts_in(source)] + numbers + [n * TABLE_UNIT for n in numbers]
     inputs = [f for f in amounts_in(answer) + table_figures_in(answer) if f.value]
     percents = percents_in(answer)
-    missing = {f.text for f in table_figures_in(answer) if f.text in absent and not is_sum_or_difference(f, inputs)}
+    worked = [abs(result) * scale for result in results for scale in RESULT_SCALES]
+    missing = {
+        f.text
+        for f in table_figures_in(answer)
+        if f.text in absent and not is_sum_or_difference(f, inputs) and not is_stated(f, worked)
+    }
     missing |= {
         f.text
         for f in amounts_in(answer)
-        if "," not in f.text and not is_stated(f, amounts) and not is_sum_or_difference(f, inputs)
+        if "," not in f.text and not is_stated(f, amounts) and not is_sum_or_difference(f, inputs) and not is_stated(f, worked)
     }
+    # No guessing from pairs here: a wrong "1.9x" matched $5.9B / $3.0B elsewhere in the answer.
+    stated_ratios = [f.value for f in ratios_in(source)]
+    missing |= {f.text for f in ratios_in(answer) if not is_stated(f, worked + stated_ratios)}
     return missing | {
         f.text
         for f in percents
-        if not is_stated(f, numbers) and not is_share_or_growth(f, inputs) and not is_sum_or_difference(f, percents)
+        if not is_stated(f, numbers)
+        and not is_share_or_growth(f, inputs)
+        and not is_sum_or_difference(f, percents)
+        and not is_stated(f, worked)
     }
 
 
-def figure_problems(answer: str, cited: dict[int, SourcePassage], refusal: bool) -> tuple[list[str], set[str]]:
+def figure_problems(
+    answer: str, cited: dict[int, SourcePassage], refusal: bool, results: Sequence[tuple[str, float]] = ()
+) -> tuple[list[str], set[str]]:
     """The problems, and the figures in no cited passage."""
     absent = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
     problems = misplaced_figures(answer, cited, skip=absent)
-    if missing := unsupported_figures(answer, list(cited.values()), absent):
+    if missing := unsupported_figures(answer, list(cited.values()), absent, [value for _, value in results]):
         listed = ", ".join(sorted(missing))
-        fix = "Search for the passage that states each one and cite it, or remove it and anything calculated from it."
+        fix = (
+            "Search for the passage that states each one and cite it, or remove it and anything calculated from it. "
+            "If you calculated it, put the working in `calculations`, using numbers copied from your quotes."
+        )
         # Telling a refusal to search sent the model hunting for out-of-range years until the limit.
         if refusal:
             fix = (
                 "This answer declares insufficient evidence, so remove them and anything calculated from them, "
                 "or cite a passage you already have that states them. Do not search again for them."
             )
+        # Code is the calculator, so giving the true result turns blind retries into one correction.
+        if results:
+            fix += " Your calculations give: " + "; ".join(f"{text} = {value:.6g}" for text, value in results) + "."
         problems.append(f"These figures are in no cited passage: {listed}. {fix}")
     return problems, missing
 
@@ -300,13 +379,15 @@ def validate(
     problems += marker_problems(draft)
     for citation in kept:
         problems += citation_problems(citation, ledger)
+    results, calculation_problems = calculated(draft.calculations, [citation.quote for citation in kept])
+    problems += calculation_problems
     found = {citation.number: find_passage(ledger, citation.chunk_id) for citation in kept}
     # With no markers the citations were just dropped, so every figure would look unsourced and
     # send the model off to search again when it only needs to add markers.
     missing: set[str] = set()
     if not forgot_markers:
         cited = {number: p for number, p in found.items() if p}
-        figure_issues, missing = figure_problems(draft.answer, cited, draft.insufficient_evidence)
+        figure_issues, missing = figure_problems(draft.answer, cited, draft.insufficient_evidence, results)
         problems += figure_issues
     if problems:
         # One problem with figures missing means the unsourced-figure problem is the only one.
@@ -319,6 +400,7 @@ def validate(
         for citation, passage in zip(kept, passages, strict=True)
     ]
     return GroundedAnswer(
+        calculations=draft.calculations,
         answer=draft.answer,
         citations=citations,
         insufficient_evidence=draft.insufficient_evidence,

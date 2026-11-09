@@ -481,3 +481,102 @@ def test_rejected_table_quote_is_shown_the_real_row():
     source = passage()
     wrong = "|  | Year Ended December 31, 2023 | Year Ended December 31, 2024 |\n| AWS | 24,631 | 39,835 |"
     assert "| AWS | 24,631 | 39,834 |" in problems(draft_citing(source, wrong), ledger_of(source))
+
+
+BALANCE = (
+    "| Cash and cash equivalents | $ 4,835 | $ 2,535 |\n"
+    "| Short-term investments | 1,020 | 1,073 |\n"
+    "| Accounts receivable, net | 4,126 | 2,706 |\n"
+    "| Total current liabilities | 6,369 | 4,240 |"
+)
+QUICK_ASSETS = "4,835 + 1,020 + 4,126"
+QUICK_RATIO = "(4,835 + 1,020 + 4,126) / 6,369"
+SEPARATION = (
+    "We expect to incur costs of approximately $700 million in connection with separating Upjohn, "
+    "of which approximately 90% has been incurred since inception."
+)
+
+
+def calculating(answer: str, calculations: list[str], content: str = BALANCE) -> tuple[DraftAnswer, dict]:
+    source = passage(content)
+    draft = draft_citing(source, content, answer=answer, calculations=calculations)
+    return draft, ledger_of(source)
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculations", "content"),
+    [
+        ("Quick assets were $9,981 million [1].", [QUICK_ASSETS], BALANCE),
+        ("Quick assets were $9.98 billion [1].", [QUICK_ASSETS], BALANCE),
+        ("The quick ratio was 1.57x [1].", [QUICK_RATIO], BALANCE),
+        ("The quick ratio was about 1.6 times [1].", [QUICK_RATIO], BALANCE),
+        ("About $70 million, or 10%, remains [1].", ["700 * (100 - 90) / 100", "100 - 90"], SEPARATION),
+        ("Dividends are paid 4 times a year [1].", [], BALANCE),
+    ],
+)
+def test_worked_calculations_pass(answer, calculations, content):
+    draft, ledger = calculating(answer, calculations, content)
+    assert validate(draft, ledger, 1).calculations == calculations
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculations", "figure"),
+    [
+        ("Quick assets were $9,981 million [1].", [], "9,981"),
+        ("The quick ratio was about 1.9x [1].", [], "1.9x"),
+        ("The quick ratio was about 1.9x [1].", [QUICK_RATIO], "1.9x"),
+        ("The quick ratio was 9.9x [1].", [QUICK_RATIO], "9.9x"),
+        ("Quick assets were $9,891 million [1].", [QUICK_ASSETS], "9,891"),
+    ],
+)
+def test_wrong_or_unworked_calculations_are_rejected(answer, calculations, figure):
+    draft, ledger = calculating(answer, calculations)
+    assert f"in no cited passage: {figure}" in problems(draft, ledger)
+
+
+def test_rejection_tells_the_model_the_true_result():
+    draft, ledger = calculating("The quick ratio was about 1.9x [1].", [QUICK_RATIO])
+    assert f"{QUICK_RATIO} = 1.56712" in problems(draft, ledger)
+
+
+def test_unworked_figure_is_told_about_calculations():
+    draft, ledger = calculating("Quick assets were $9,981 million [1].", [])
+    assert "`calculations`" in problems(draft, ledger)
+
+
+def test_calculation_input_must_be_in_a_cited_quote():
+    draft, ledger = calculating("The quick ratio was 1.57x [1].", ["(4,835 + 1,020 + 4,126) / 6,400"])
+    assert "uses 6,400, which no quote you cite states" in problems(draft, ledger)
+
+
+def test_calculation_input_in_the_passage_but_not_the_quote_is_rejected():
+    source = passage(BALANCE)
+    quote = "| Cash and cash equivalents | $ 4,835 | $ 2,535 |"
+    draft = draft_citing(source, quote, answer="Cash was 1.18x short-term investments [1].", calculations=["4,835 / 1,020"])
+    assert "uses 1,020" in problems(draft, ledger_of(source))
+
+
+@pytest.mark.parametrize("calculation", ["__import__('os')", "4,835 ** 1,020", "4,835 / (1,020 - 1,020)", "1,020% * 4,126"])
+def test_calculations_that_are_not_plain_arithmetic_are_problems_not_crashes(calculation):
+    draft, ledger = calculating("Cash was $4,835 million [1].", [calculation])
+    assert "isn't plain arithmetic" in problems(draft, ledger)
+
+
+def test_ratio_stated_in_the_cited_passage_needs_no_calculation():
+    content = "Interest coverage was 2.4x for the year, the company said in its report."
+    draft, ledger = calculating("Interest coverage was 2.4x [1].", [], content)
+    assert validate(draft, ledger, 1).answer
+
+
+def test_correctly_cited_figure_for_the_wrong_question_is_a_known_limit():
+    draft, ledger = calculating("Pfizer expects about $700 million more [1].", [], SEPARATION)
+    assert validate(draft, ledger, 1).citations
+
+
+def test_a_claimed_result_in_the_calculation_is_ignored_and_the_true_one_is_given():
+    claimed = f"{QUICK_RATIO} = 1.88x"
+    right, ledger = calculating("The quick ratio was 1.57x [1].", [claimed])
+    assert validate(right, ledger, 1).answer
+    wrong, ledger = calculating("The quick ratio was 1.88x [1].", [claimed])
+    message = problems(wrong, ledger)
+    assert "in no cited passage: 1.88x" in message and f"{QUICK_RATIO} = 1.56712" in message

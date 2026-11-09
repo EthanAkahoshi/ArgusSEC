@@ -424,6 +424,48 @@ Rules for this file:
 - **The grounding validator gets arithmetic wrong in both directions:** it rejected a correct three-figure sum (finding above) and let through a wrong ratio (1.9x).
 - **Caveats:** 14 questions from 4 documents chosen for their tables, a 4-document store, an in-memory search, and grading by Claude, not by hand. One run per question. Not comparable with published FinanceBench scores.
 
+### 17. Code-checked calculations in the grounding validator *(dev-tested; no regression; kept)*
+
+- **Accomplished:** wrong ratios no longer pass, and correct multi-figure calculations no longer get rejected. The AMD quick ratio went from a wrong 1.9x to a code-computed 1.57x.
+- **Why:** offline, the old validator rejected a correct three-figure sum (9,981), a correct 1.57x and a correct $70M, and passed a wrong 1.9x and 9.9x. It only accepted two-figure sums and shares, and never checked "x" ratios.
+- **By doing:** two designs were proposed by two agents acting as senior engineers: a smarter prose parser, and model-written working checked by code. The second was chosen.
+  - `DraftAnswer.calculations` holds expressions such as `(4,835 + 1,020 + 4,126) / 6,369`.
+  - `validator.calculated` evaluates them with a stdlib `ast` whitelist (`+ - * /` and brackets; no names, calls or powers). Every input must be a number stated in a cited quote, with 1 and 100 free.
+  - Results back figures in the answer at scales of 1, 100 and millions, billions or trillions.
+  - Ratios ("1.57x", "1.6 times") must come from a calculation or be stated in a cited passage. There is no pair-guessing.
+  - A rejection now tells the model the true result ("… = 1.56712"). A claimed "= 1.88x" inside a calculation is ignored, not rejected. The model did write that, and the wrong 1.88 had blocked the true result from being shown.
+  - One line was added to `instructions.md`. 17 new validator tests; 275 in the fast suite.
+- **Free regression replay:** with no `calculations`, every old check behaves exactly as before, so only the new ratio check can change a verdict. Across 2,425 stored public eval answers, it first flagged 4: a product name "A100X" and an inline "281,724 × 100". After tightening the pattern: **0 of 2,425**.
+- **FinanceBench, same 14 questions** (`financebench-preview-20261109-053410`): **9/14 again**, so no net change.
+  - The quick ratio was fixed.
+  - AMD cash flows was lost to wording that varied between runs: it led with "financing lost the most" and never named operations.
+  - Tokens per answer fell from 12,913 to 10,995; p50 latency went from 4.0s to 3.2s.
+  - Calculations were used in 5 of 14 answers.
+- **Dev regression run** (`dev-20261109-053549`, gpt-5.4-mini, 56 questions × 3): **167/168 runs correct (99%), 55/56 questions correct on all 3 runs**, 0 failures, 0 wrongly refused. The one miss was `cmp-googl-cloud` in 1 run. p50 2.7s; 12,322 input tokens per run. Before this change the same code scored 56/56, then 54/56, so this is within the existing run-to-run range. Not rerun on the held-out sets, which are kept for when the code is frozen.
+- **Still wrong, other causes:** AMD segments (Client named against its own +63.6% calculation), MGM (Adjusted EBITDAR used as Adjusted EBIT, now with the right arithmetic), Pfizer remaining cost ($700M total given), Pfizer spin-off (disputed gold).
+- **Lesson:** one run per question can't show a one-question gain. FinanceBench needs 3 runs per question, as the public evals already use.
+
+### 18. Answering model: gpt-5.4 against gpt-5.4-mini on the FinanceBench preview *(measured once)*
+
+- **Accomplished:** **9/14 (64%) → 11/14 (79%)** on the same 14 questions by switching only the answering model (`--model gpt-5.4`), with the entry 17 validator. The live app still uses mini.
+- **Measured by:** `financebench-preview-20261109-054210` (gpt-5.4) against `financebench-preview-20261109-053410` (mini, same code), each graded by Claude in its `_grading.csv`.
+
+  | | gpt-5.4-mini | gpt-5.4 |
+  |---|---|---|
+  | Correct against the gold key | 9/14 | **11/14** |
+  | Evidence cited | 10/14 | 13/14 |
+  | Latency p50 / p95 | 3.2s / 7.6s | 7.9s / 21.2s |
+  | Tokens per answer | 10,995 in, 376 out | 10,113 in, 585 out |
+
+- **What gpt-5.4 fixed:** AMD segments (Data Center, where mini named Client in both its runs) and AMD cash flows. It also included the $2M related-party receivables in the quick ratio, as the gold does.
+- **What it didn't:**
+  - Pfizer remaining cost: both models gave the $700M total.
+  - MGM: gpt-5.4 now says plainly that Adjusted EBIT isn't reported and labels its 5.88x as EBITDAR-based. That is honest, but still not the gold "0".
+  - Pfizer spin-off: disputed gold.
+  - All 3 remaining misses have a doubtful gold answer.
+- **Cost:** about 2.5× the latency. The price per token is higher too; it isn't measured here.
+- **Caveats:** one run per model on 14 questions, so 2 questions is within run-to-run noise. Claude graded, not a person.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
