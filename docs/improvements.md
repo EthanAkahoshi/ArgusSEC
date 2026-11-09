@@ -326,7 +326,7 @@ Rules for this file:
 - **Interview angle:** a second held-out set exposed overfitting the dev set alone would have hidden. Lead with the held-out numbers. The dev push is evidence of debugging method, not of a higher accuracy.
 - **Not tuned on:** these 45 questions are now spent like the first set. Fixes for these kinds of error have to be found and tested on dev questions of the same type.
 
-### 13. BM25 keyword ranking *(tried and rejected by the pre-registered replay gate)*
+### 13. BM25 keyword ranking *(failed the pre-registered replay gate; adopted later by the user's decision)*
 
 - **Why:** keyword search ranks with Postgres `ts_rank_cd`, which gives every word the same weight however common it is, so the right table row can lose to prose (entry 7). BM25 weights rare words more.
 - **By doing:** a planning agent, then two build agents in parallel on branch `bm25`, each owning separate files.
@@ -357,7 +357,10 @@ Rules for this file:
 
   - A passes rule (b): 56/56 on all 3 runs, 0 failures, median tokens −0.4%.
   - **It is not an accuracy gain.** It ties the best baseline run, and the +2 runs over `073636` is within the ±3 noise floor. The two questions `073636` missed (`aapl-buyback-2024`, `cmp-googl-cloud`) are ones where A changed no retrieval in the replay, so the difference is run-to-run variation. Lower mean and maximum tokens come from fewer long refusal loops, which also vary from run to run.
-  - **Status:** A failed rule (a) and passed rule (b). Whether to adopt it is the user's call; it stays unmerged until then.
+  - **Status:** A failed rule (a) and passed rule (b).
+- **Adopted, overriding the pre-registered rule:** the user chose A for better retrieval (net +6 passages, MRR +0.022) and as the standard hybrid setup (vector search plus BM25), at no measured cost in accuracy or tokens.
+  - A team of two agents removed the `ts_rank_cd` search and version B, and updated the retrieval README (`03b7fdf`, merged in `319d45a`).
+  - Claim it as "better retrieval, accuracy unchanged", never as an accuracy gain. It has no held-out score, because both held-out sets are spent, so the headline table is unchanged.
 
 ## Draft resume bullets
 
