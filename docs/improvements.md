@@ -467,7 +467,26 @@ Rules for this file:
   - MGM: gpt-5.4 now says plainly that Adjusted EBIT isn't reported and labels its 5.88x as EBITDAR-based. That is honest but wrong: Adjusted EBIT can be worked out from the release (EBITDAR − rent − D&A = −1,935,362 thousand), and the gold "0" is right.
   - Pfizer spin-off: disputed gold.
   - Of the 3 remaining misses, MGM is a real model error (a related figure used in place of the one asked for). Pfizer remaining cost has a gold that misreads its source (77.78 = 700 / 0.9 − 700, treating $700M as the 90% incurred); the right answer is about $70M. Pfizer spin-off has a confirmed gold error, so adjudicated, gpt-5.4 scores **12/14** and mini 10/14.
-- **Cost:** about 2.5× the latency. The price per token is higher too; it isn't measured here.
+- **Cost:** about 2.5× the latency.
+
+### 19. Second FinanceBench batch: 14 questions on 15 untouched documents *(measured twice)*
+
+- **Setting:** the first 14 questions over the first 15 PDFs that finished converting (3M, Activision Blizzard, Adobe, Amazon, Amcor, AES), none used for tuning. The store held all 15 documents, which is harder than the first batch's 4. gpt-5.4-mini, with the uncommitted prompt edits from the team review.
+- **Run 1** (`financebench-preview-20261109-063645`): **8/14**. Two answers failed grounding.
+  - The validator rejected the `/ 2` of an average ("6,489 / ((253 + 282) / 2)"), because only 1 and 100 were free constants.
+  - It also rejected the stated intermediate average, $267.5 million.
+- **The fix:**
+  - The free constants become 1–12, 100, 360 and 365 (averaging counts, quarters and months, percents, day counts).
+  - Every step inside a checked calculation can now back a figure.
+  - Two tests added; 277 pass.
+- **Run 2, after the fix** (`financebench-preview-20261109-064108`): **10/14 (71%)**, 14/14 completed, evidence retrieved 14/14 and cited 12/14. Both grounding failures now answer correctly (24.26x and 0.83x).
+- **The 4 misses, all reasoning, no retrieval:**
+  - 3M quick ratio: accounts receivable left out of quick assets in both runs, giving 0.39x vs 0.96x. The validator checks the arithmetic, not which inputs were chosen.
+  - 3M segment growth: "exclude M&A" ignored in both runs (Transportation and Electronics instead of Consumer, −0.9% organic).
+  - 3M capital intensity: answered "yes" (gold "no"), after hedging in run 1.
+  - Adobe margins: "Yes, improved" next to its own 36.8% → 34.6%, after being right in run 1. The new comparison clause didn't stop it.
+- **Run-to-run noise:** 3 questions changed verdict between the two runs, which is more than the fix itself changed.
+ The price per token is higher too; it isn't measured here.
 - **Caveats:** one run per model on 14 questions, so 2 questions is within run-to-run noise. Claude graded, not a person.
 
 ## Draft resume bullets

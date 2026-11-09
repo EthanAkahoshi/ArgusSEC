@@ -48,6 +48,9 @@ ARITHMETIC = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.m
 CALCULATION_SYMBOLS = str.maketrans({"−": "-", "×": "*", "÷": "/"} | dict.fromkeys("$,"))
 # Bounds parsing, so a pathological expression can't exhaust the parser's recursion.
 MAX_CALCULATION_CHARS = 300
+# Numbers a calculation may use that no quote states: counts for averaging (2 years, 4 quarters,
+# 12 months), 100 for percents, and day counts. FinanceBench's fixed asset turnover needed "/ 2".
+FREE_CONSTANTS = {float(n) for n in range(1, 13)} | {100.0, 360.0, 365.0}
 # A result may be written as it is, as a percent, or in a quote's millions, billions or trillions.
 RESULT_SCALES = (1, 100, *UNIT.values())
 # Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
@@ -260,14 +263,17 @@ def evaluate(node: ast.expr) -> float:
     raise ValueError("not plain arithmetic")
 
 
-def calculated(calculations: list[str], quotes: list[str]) -> tuple[list[tuple[str, float]], list[str]]:
-    """Each calculation with its result, worked out by code, and the problems with the rest.
+def calculated(
+    calculations: list[str], quotes: list[str]
+) -> tuple[list[tuple[str, float]], list[float], list[str]]:
+    """Each calculation with its result, every step's value, and the problems with the rest.
 
     Inputs must be numbers the cited quotes state, not just numbers somewhere in a passage: a
-    passage has enough numbers to reach almost any result. 1 and 100 are free, for shares.
+    passage has enough numbers to reach almost any result. FREE_CONSTANTS are the exception.
+    Steps count because answers state them: the average inside "6,489 / ((253 + 282) / 2)".
     """
-    quoted = {figure(n, n).value for quote in quotes for n in ANY_NUMBER.findall(quote)} | {1.0, 100.0}
-    results, problems = [], []
+    quoted = {figure(n, n).value for quote in quotes for n in ANY_NUMBER.findall(quote)} | FREE_CONSTANTS
+    results, steps, problems = [], [], []
     for calculation in calculations:
         # The model appends its own "= 1.88x" (FinanceBench AMD quick ratio, wrong); code works
         # the result out, so the claim is dropped rather than rejected as an unquoted input.
@@ -279,12 +285,14 @@ def calculated(calculations: list[str], quotes: list[str]) -> tuple[list[tuple[s
         try:
             if len(calculation) > MAX_CALCULATION_CHARS:
                 raise ValueError("too long")
-            value = evaluate(ast.parse(calculation.translate(CALCULATION_SYMBOLS), mode="eval").body)
+            tree = ast.parse(calculation.translate(CALCULATION_SYMBOLS), mode="eval").body
+            value = evaluate(tree)
+            steps += [evaluate(node) for node in ast.walk(tree) if isinstance(node, ast.BinOp)]
         except (SyntaxError, ValueError, ZeroDivisionError, OverflowError):
             problems.append(f"{label} isn't plain arithmetic. Use numbers from your quotes, + - * / and brackets only.")
             continue
         results.append((calculation, value))
-    return results, problems
+    return results, steps, problems
 
 
 def unsupported_figures(
@@ -327,12 +335,16 @@ def unsupported_figures(
 
 
 def figure_problems(
-    answer: str, cited: dict[int, SourcePassage], refusal: bool, results: Sequence[tuple[str, float]] = ()
+    answer: str,
+    cited: dict[int, SourcePassage],
+    refusal: bool,
+    results: Sequence[tuple[str, float]] = (),
+    steps: Sequence[float] = (),
 ) -> tuple[list[str], set[str]]:
-    """The problems, and the figures in no cited passage."""
+    """The problems, and the figures in no cited passage. `steps` back figures; `results` are reported."""
     absent = set(FILING_FIGURE.findall(answer)) - figures_in(list(cited.values()))
     problems = misplaced_figures(answer, cited, skip=absent)
-    if missing := unsupported_figures(answer, list(cited.values()), absent, [value for _, value in results]):
+    if missing := unsupported_figures(answer, list(cited.values()), absent, steps):
         listed = ", ".join(sorted(missing))
         fix = (
             "Search for the passage that states each one and cite it, or remove it and anything calculated from it. "
@@ -379,7 +391,7 @@ def validate(
     problems += marker_problems(draft)
     for citation in kept:
         problems += citation_problems(citation, ledger)
-    results, calculation_problems = calculated(draft.calculations, [citation.quote for citation in kept])
+    results, steps, calculation_problems = calculated(draft.calculations, [citation.quote for citation in kept])
     problems += calculation_problems
     found = {citation.number: find_passage(ledger, citation.chunk_id) for citation in kept}
     # With no markers the citations were just dropped, so every figure would look unsourced and
@@ -387,7 +399,7 @@ def validate(
     missing: set[str] = set()
     if not forgot_markers:
         cited = {number: p for number, p in found.items() if p}
-        figure_issues, missing = figure_problems(draft.answer, cited, draft.insufficient_evidence, results)
+        figure_issues, missing = figure_problems(draft.answer, cited, draft.insufficient_evidence, results, steps)
         problems += figure_issues
     if problems:
         # One problem with figures missing means the unsourced-figure problem is the only one.

@@ -580,3 +580,17 @@ def test_a_claimed_result_in_the_calculation_is_ignored_and_the_true_one_is_give
     wrong, ledger = calculating("The quick ratio was 1.88x [1].", [claimed])
     message = problems(wrong, ledger)
     assert "in no cited passage: 1.88x" in message and f"{QUICK_RATIO} = 1.56712" in message
+
+
+TURNOVER = "| Net revenues | 6,489 | 7,500 |\n| Property and equipment, net | 253 | 282 |"
+
+
+def test_averaging_constants_and_intermediate_steps_pass():
+    answer = "Average PP&E was $267.5 million, so fixed asset turnover was 24.26x [1]."
+    draft, ledger = calculating(answer, ["6,489 / ((253 + 282) / 2)"], TURNOVER)
+    assert validate(draft, ledger, 1).answer == answer
+
+
+def test_a_constant_outside_the_free_set_is_still_a_stray_input():
+    draft, ledger = calculating("Turnover was 1.88x [1].", ["6,489 / ((253 + 282) / 13)"], TURNOVER)
+    assert "uses 13, which no quote you cite states" in problems(draft, ledger)
