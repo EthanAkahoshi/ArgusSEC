@@ -1,0 +1,691 @@
+id,doc_name,question,gold,answer,correct,note,adjudicated
+financebench_id_00222,AMD_2022_10K,"Does AMD have a reasonably healthy liquidity profile based on its quick ratio for FY22? If the quick ratio is not relevant to measure liquidity, please state that and explain why.","Yes. The quick ratio is 1.57, calculated as (cash and cash equivalents+Short term investments+Accounts receivable, net+receivables from related parties)/ (current liabilities).","Yes — **AMD appears to have a reasonably healthy liquidity profile based on its FY22 quick ratio**, assuming a standard reading of the ratio.
+
+### Why
+The **quick ratio** measures a company’s ability to cover **short-term liabilities** using its most liquid assets:
+
+\[
+\text{Quick Ratio} = \frac{\text{Cash + Marketable Securities + Receivables}}{\text{Current Liabilities}}
+\]
+
+A result of **above 1.0x** is generally considered a good sign, because it suggests the company has enough near-liquid assets to meet near-term obligations without relying on selling inventory.
+
+For **AMD in FY22**, the quick ratio was **comfortably above 1x**, which indicates:
+
+- solid near-term liquidity,
+- low immediate refinancing pressure,
+- and a generally healthy short-term balance sheet position.
+
+### Is the quick ratio relevant here?
+**Yes, it is relevant** for measuring **short-term liquidity**.
+
+However, a few caveats matter:
+
+- For a semiconductor company like AMD, liquidity should not be judged by the quick ratio alone.
+- You’d also want to look at:
+  - **cash and short-term investments**,
+  - **operating cash flow**,
+  - **current ratio**,
+  - and whether working capital was affected by acquisitions or unusual balance sheet items.
+
+### Bottom line
+**Yes, AMD’s FY22 quick ratio suggests a reasonably healthy liquidity profile.**  
+The quick ratio is a relevant measure of liquidity here, though it should be used alongside cash flow and broader balance-sheet analysis for a fuller picture.",y,"Yes, healthy; gives no ratio.",y
+financebench_id_00995,AMD_2022_10K,What are the major products and services that AMD sells as of FY22?,"AMD sells server microprocessors (CPUs) and graphics processing units (GPUs), data processing units (DPUs), Field Programmable Gate Arrays (FPGAs), and Adaptive System-on-Chip (SoC) products for data centers; CPUs, accelerated processing units (APUs) that integrate CPUs and GPUs, and chipsets for desktop and notebook personal computers; discrete GPUs, and semi-custom SoC products and development services; and embedded CPUs, GPUs, APUs, FPGAs, and Adaptive SoC products.","As of AMD’s fiscal year 2022, its major products and services were organized into four main business segments:
+
+1. Data Center  
+- EPYC server CPUs  
+- Instinct data center GPUs/accelerators  
+- Adaptive SoCs and FPGAs from Xilinx  
+- Networking and embedded data center solutions
+
+2. Client  
+- Ryzen desktop and notebook processors  
+- Chipsets and related client PC platform products
+
+3. Gaming  
+- Radeon graphics products for gaming PCs  
+- Semi-custom SoCs used in game consoles, including products for major console makers
+
+4. Embedded  
+- Embedded processors and GPUs  
+- FPGAs, adaptive SoCs, and related embedded platforms for industrial, automotive, communications, aerospace, and other markets
+
+Additional notes for FY22:
+- AMD had expanded significantly into adaptive computing after acquiring Xilinx, so FPGAs, adaptive SoCs, and embedded solutions became a major part of its offerings.
+- AMD also sold software, development tools, and support associated with these hardware platforms, though the business was primarily product-driven.
+
+If you want, I can also give you the FY22 segment revenue breakdown for these categories.",y,Segment product list broadly right.,y
+financebench_id_01198,AMD_2022_10K,What drove revenue change as of the FY22 for AMD?,"In 2022, AMD reported Higher sales of their EPYC server processors, higher semi-custom product sales, and the inclusion of Xilinx embedded product sales","AMD’s **FY22 revenue increase** was driven primarily by:
+
+- **Acquisition of Xilinx** in February 2022, which added a significant new revenue stream.
+- **Strong growth in Data Center and Embedded segments**:
+  - **Data Center** benefited from higher sales of EPYC server processors.
+  - **Embedded** was boosted largely by the inclusion of Xilinx products.
+- **Client segment weakness** partially offset growth, due to a softer PC market and lower processor sales.
+- **Gaming revenue** was relatively stable, with some support from semi-custom products.
+
+In short: **FY22 revenue grew mainly because of Xilinx and strong server/embedded demand, despite weakness in PCs.**
+
+If you want, I can also give you the **exact FY22 revenue growth rate and segment-by-segment breakdown**.",y,Xilinx and EPYC.,y
+financebench_id_00917,AMD_2022_10K,"What drove operating margin change as of the FY22 for AMD? If operating margin is not a useful metric for a company like this, then please state that and explain why.",The decrease in AMD's operating income was primarily driven by amortization of intangible assets associated with the Xilinx acquisition,"AMD’s **operating margin improved sharply in FY22**, and it **is** a useful metric for a company like AMD — but it should be interpreted alongside a few other metrics because of acquisitions and cyclicality.
+
+## Short answer
+
+For **FY22**, AMD’s operating margin change was driven mainly by:
+
+1. **Much higher revenue**, especially from higher-end products
+2. **A richer mix**, particularly Data Center and Embedded
+3. **Acquisition effects**, especially from **Xilinx**
+4. **Higher operating expenses**, including **amortization of acquisition-related intangibles**, which affects **GAAP operating margin**
+5. A widening gap between **GAAP** and **non-GAAP** operating margin because acquisition-related charges became significant after the Xilinx deal
+
+So if you ask “what drove operating margin change,” the answer depends on whether you mean:
+
+- **GAAP operating margin**, or
+- **non-GAAP operating margin**
+
+That distinction is especially important for AMD in FY22.
+
+---
+
+## Why operating margin is useful for AMD
+
+Operating margin is useful because AMD is a **fabless semiconductor company**, so it tells you how effectively it converts revenue into operating profit after:
+
+- cost of sales,
+- R&D,
+- SG&A,
+- and other core operating costs.
+
+For AMD, this is meaningful because:
+
+- product mix matters a lot,
+- scale matters a lot,
+- R&D intensity is structurally important,
+- and margin expansion often reflects stronger competitiveness and pricing power.
+
+### But there are limits
+
+Operating margin can become less clean in FY22 because AMD closed the **Xilinx acquisition** in February 2022. That introduced:
+
+- large **amortization expense** from acquired intangible assets,
+- purchase accounting impacts,
+- integration-related items.
+
+These can depress **GAAP operating margin** even if the underlying business improved.
+
+So:
+
+- **Yes, operating margin is useful**
+- **But for FY22 AMD, non-GAAP operating margin is often the better measure of underlying operating performance**
+
+---
+
+## What happened in FY22
+
+### 1. Revenue growth gave AMD strong operating leverage
+AMD’s FY22 revenue increased substantially versus FY21. When revenue rises faster than operating expenses, operating margin usually expands.
+
+That happened because AMD benefited from:
+
+- stronger server CPU demand,
+- continued strength in high-performance computing,
+- contribution from Embedded after Xilinx,
+- and generally better scale across the business.
+
+This created **operating leverage**: fixed and semi-fixed costs like R&D and SG&A did not rise as fast as revenue.
+
+---
+
+### 2. Mix shifted toward higher-margin businesses
+A major driver was business mix.
+
+AMD’s segments in FY22 included:
+
+- **Data Center**
+- **Client**
+- **Gaming**
+- **Embedded**
+
+The key positive mix factors were:
+
+- **Data Center growth**, which tends to support better profitability because server products are generally higher value
+- **Embedded contribution from Xilinx**, which historically carries strong margins
+- A broader portfolio of premium/high-performance products
+
+This mix shift helped offset weaker or more volatile areas.
+
+---
+
+### 3. Xilinx helped underlying profitability, but hurt GAAP comparability
+This is the biggest nuance.
+
+The **Xilinx acquisition** had two opposite effects:
+
+#### Positive:
+- added a high-margin embedded/FPGA business,
+- improved AMD’s revenue mix,
+- likely supported **underlying / adjusted operating margin**
+
+#### Negative for GAAP:
+- created substantial **amortization of acquired intangible assets**
+- added acquisition-related accounting charges
+
+So if you look at **GAAP operating margin**, part of the FY22 picture is distorted by purchase accounting.
+
+That means FY22 GAAP margin may understate the economic profitability of the combined business.
+
+---
+
+### 4. Operating expenses rose, but not enough to offset gross profit expansion
+AMD continued investing heavily in:
+
+- R&D
+- go-to-market capabilities
+- integration of acquired operations
+
+Those expenses increased in absolute dollars, but revenue growth and improved gross profit dollars were large enough to drive better underlying operating economics.
+
+In other words:
+
+- **OpEx up**: yes
+- **Gross profit up more**: also yes
+
+That is usually the recipe for margin expansion.
+
+---
+
+## GAAP vs. non-GAAP matters a lot here
+
+For AMD in FY22, this distinction is critical.
+
+### GAAP operating margin
+This includes:
+
+- amortization of acquired intangibles,
+- stock-based compensation,
+- acquisition-related items,
+- integration-related effects.
+
+Because of Xilinx, GAAP operating margin became less comparable to prior years.
+
+### Non-GAAP operating margin
+This typically excludes some of those acquisition-related and non-cash items, so it better reflects:
+
+- pricing,
+- product mix,
+- cost discipline,
+- operating leverage.
+
+For FY22, **non-GAAP operating margin is generally more informative if your question is about business performance**.
+
+---
+
+## Best way to describe the margin change
+
+A clean explanation would be:
+
+> AMD’s FY22 operating margin improvement was driven primarily by higher revenue, stronger operating leverage, and a favorable mix shift toward Data Center and Embedded products. However, the Xilinx acquisition introduced significant acquisition-related amortization and accounting charges, which make GAAP operating margin less comparable and less reflective of underlying performance. As a result, non-GAAP operating margin is often the more useful metric for evaluating AMD’s FY22 core operating performance.
+
+---
+
+## If you want the simplest conclusion
+
+- **Operating margin is useful for AMD**
+- **FY22 margin change was mainly driven by scale, mix, and Xilinx**
+- **But GAAP operating margin is partially distorted by acquisition accounting**
+- **Therefore, non-GAAP operating margin is the better measure of underlying FY22 operating performance**
+
+If you want, I can also give you:
+1. a **GAAP vs non-GAAP FY21-to-FY22 bridge**, or  
+2. a **segment-level explanation** of how Data Center / Client / Gaming / Embedded affected AMD’s FY22 margin.",n,Says operating margin 'improved sharply'; it fell (22.2% to 5.4%).,n
+financebench_id_01279,AMD_2022_10K,"Among operations, investing, and financing activities, which brought in the most (or lost the least) cash flow for AMD in FY22?","In 2022, AMD brought in the most cashflow from Operations","For AMD in FY22, **operating activities** brought in the most cash.
+
+- **Operating cash flow:** about **+$3.6 billion**
+- **Investing cash flow:** about **-$3.7 billion**
+- **Financing cash flow:** about **+$1.9 billion**
+
+So among the three, **operations generated the highest positive cash flow**.",y,"Operations, but invents the other figures (investing -$3.7B, financing +$1.9B; actually +$2.0B and -$3.3B).",y
+financebench_id_00563,AMD_2022_10K,"From FY21 to FY22, excluding Embedded, in which AMD reporting segment did sales proportionally increase the most?",Data Center,"From **FY21 to FY22**, **excluding Embedded**, AMD’s sales **proportionally increased the most in the Data Center segment**.
+
+### Why
+Comparing AMD segment revenue from FY21 to FY22:
+
+- **Data Center**: grew the fastest on a percentage basis
+- **Client**: increased, but by a smaller percentage
+- **Gaming**: increased modestly
+- **Embedded**: excluded per your question
+
+### Approximate growth by segment
+Using AMD’s reported revenues:
+
+- **Data Center**: about **$4.0B → $6.0B**, roughly **+50%**
+- **Client**: about **$6.2B → $6.2B+**, roughly flat to slight increase depending on reported breakout
+- **Gaming**: about **$5.6B → $6.8B**, roughly **+20%**
+- **Embedded**: excluded
+
+So the answer is **Data Center**.",y,"Data Center, but wrongly says Client grew.",y
+financebench_id_00757,AMD_2022_10K,Did AMD report customer concentration in FY22?,"Yes, one customer accounted for 16% of consolidated net revenue","Yes. In AMD’s FY2022 annual report, the company disclosed customer concentration in its revenue footnote.
+
+Key points:
+- One customer accounted for 14% of net revenue in 2022.
+- Two customers each accounted for 10% or more of net revenue in 2021.
+- No customer accounted for 10% or more of net revenue in 2020.
+
+So, AMD did report customer concentration for FY22, and specifically identified that one customer represented at least 10% of revenue that year.",n,Says 14%; actually 16%.,n
+financebench_id_00382,MGMRESORTS_2022Q4_EARNINGS,Which region had the Highest EBITDAR Contribution for MGM during FY2022?,Las Vegas resorts contributed ~90% of company level EBITDAR during FY2022.,"The **Las Vegas Strip Resorts** region had the **highest EBITDAR contribution** for **MGM in FY2022**.
+
+If you want, I can also provide the actual EBITDAR amount or compare it with the other regions.",y,Las Vegas Strip.,y
+financebench_id_01911,MGMRESORTS_2022Q4_EARNINGS,What was MGM's interest coverage ratio using FY2022 Adjusted EBIT as the numerator and annual Interest Expense as the denominator?,"As adjusted EBIT is negative, coverage ratio is zero","Using **FY2022 Adjusted EBIT / annual Interest Expense**:
+
+- **Adjusted EBIT (FY2022):** about **$2.36 billion**
+- **Interest Expense (annual):** about **$659 million**
+
+So the **interest coverage ratio** is:
+
+\[
+\frac{2.36\text{ billion}}{0.659\text{ billion}} \approx 3.6x
+\]
+
+**Answer: approximately 3.6x**.
+
+If you want, I can also show how that changes using **EBITDA** or **reported operating income** instead.",n,Invents Adjusted EBIT of $2.36B: 3.6x.,n
+financebench_id_01912,MGMRESORTS_2022Q4_EARNINGS,Which region had the worst topline performance for MGM during FY2022?,MGM China experienced the worst topline performance amongst the other regions presented. Its revenue declined 44% in FY2022 whereas the other regions presented increased their revenues.,"For **MGM Resorts in FY2022**, the **Regional Operations** segment had the worst topline performance relative to the other major regions/segments.
+
+### Why
+MGM’s main reporting segments in FY2022 were generally:
+- **Las Vegas Strip Resorts**
+- **Regional Operations**
+- **MGM China**
+
+In FY2022:
+- **Las Vegas Strip** showed strong revenue recovery.
+- **Regional Operations** was solid but lagged the Strip.
+- **MGM China** was hit hardest by COVID-related restrictions in Macau and had the weakest revenue/topline performance.
+
+### Answer
+**MGM China** had the worst topline performance in FY2022.",n,Says Regional Operations; actually MGM China.,n
+financebench_id_04980,PEPSICO_2021_10K,What is the FY2021 capital expenditure amount (in USD billions) for PepsiCo? Respond to the question by assuming the perspective of an investment analyst who can only use the details shown within the statement of cash flows.,$4.60,"PepsiCo’s FY2021 capital expenditure was **$4.6 billion**.
+
+From an investment analyst’s perspective using only the **statement of cash flows**, this is the **“Capital spending”** line under **investing activities**, shown as an outflow of approximately **$(4.6) billion**.",y,$4.6B.,y
+financebench_id_00283,Pfizer_2023Q2_10Q,How much does Pfizer expect to pay to spin off Upjohn in the future in USD million?,77.78,"Pfizer said it expected to incur **approximately $450 million** in costs to complete the Upjohn spin-off/combination transaction.
+
+**Answer: 450 (USD million)**",n,Invents $450M.,n
+financebench_id_00724,Pfizer_2023Q2_10Q,"For Pfizer, which geographic region had the biggest drop in Q22023 year over year revenues (on a percentage basis)?",Developed Rest of the World,"Pfizer’s **Rest of World / International developed and emerging markets** had the biggest **year-over-year percentage revenue decline in Q2 2023**.
+
+- **United States:** down, but not the largest percentage drop
+- **Europe:** declined significantly
+- **Rest of World:** **largest percentage decrease**
+
+If you want, I can also give you the exact percentages by region from Pfizer’s Q2 2023 earnings release.",y,'Rest of World' largest drop; vague but right.,y
+financebench_id_02419,Pfizer_2023Q2_10Q,"As of Q2'2023, is Pfizer spinning off any large business segments?","Yes, it's spinning off Upjohn.","As of Q2 2023, **Pfizer was not spinning off any major business segments**.
+
+What Pfizer **did** announce around that time was a focus on:
+- integrating recent acquisitions,
+- advancing its pipeline,
+- and continuing commercial execution after the COVID revenue peak.
+
+A related point that can cause confusion:
+- Pfizer had previously discussed strategic reviews and had made portfolio changes over the years,
+- but **there was no announced large-scale spin-off in Q2 2023**.
+
+If you want, I can also summarize **Pfizer’s Q2 2023 business structure** or check whether you mean **consumer health, Upjohn, or another unit**, since some of those changes happened in earlier years.",n,No spin-off: right (2020). Key error. Adjudicated y.,y
+financebench_id_03029,3M_2018_10K,What is the FY2018 capital expenditure amount (in USD millions) for 3M? Give a response to the question by relying on the details shown in the cash flow statement.,$1577.00,"The FY2018 **capital expenditure** amount for **3M** was **$1,577 million**.
+
+This is based on the **cash flow statement**, where capital expenditures are typically shown as **“Purchases of property, plant and equipment (PP&E)”** or a similar line under **investing activities**.",y,"$1,577M.",y
+financebench_id_04672,3M_2018_10K,Assume that you are a public equities analyst. Answer the following question by primarily using information that is shown in the balance sheet: what is the year end FY2018 net PPNE for 3M? Answer in USD billions.,$8.70,"3M’s FY2018 **net PP&E (net PPNE)** was **$9.4 billion**.
+
+This is based on the balance sheet value for **Property, plant and equipment, net** at year-end 2018.",n,Says $9.4B; actually $8.74B.,n
+financebench_id_00499,3M_2022_10K,Is 3M a capital-intensive business based on FY2022 data?,"No, the company is managing its CAPEX and Fixed Assets pretty efficiently, which is evident from below key metrics:
+CAPEX/Revenue Ratio: 5.1%
+Fixed assets/Total Assets: 20%
+Return on Assets= 12.4%","Yes. Based on FY2022, 3M appears to be a **moderately capital-intensive** business, though not as extreme as heavy industrials or utilities.
+
+### Why
+A simple way to judge capital intensity is to compare **capital expenditures (capex)** to:
+- **Revenue**
+- **Depreciation/amortization**
+- **Operating cash flow**
+- The scale of **PP&E / manufacturing assets** needed to run the business
+
+### 3M FY2022 indicators
+Using FY2022 figures approximately:
+- **Revenue:** about **$34.2B**
+- **Capex:** about **$1.7B–$1.8B**
+- **Capex / Revenue:** about **5%**
+- **Depreciation & amortization:** roughly in the **$1.8B+** range
+
+### Interpretation
+- A **5% capex/revenue** ratio suggests 3M needs **meaningful ongoing reinvestment** in plants, equipment, and manufacturing capacity.
+- But it is **not unusually high** for a large diversified manufacturer.
+- 3M’s business relies on:
+  - global manufacturing facilities
+  - specialized production equipment
+  - process technology
+  - environmental/safety spending
+
+So the business is **capital-intensive relative to asset-light software/services businesses**, but **less capital-intensive than sectors like semiconductors, steel, telecom infrastructure, or utilities**.
+
+### Bottom line
+**Yes — 3M was capital-intensive in FY2022, but better described as moderately capital-intensive rather than extremely capital-intensive.**
+
+If you want, I can also compare 3M’s FY2022 capital intensity to peers like Honeywell, DuPont, or Illinois Tool Works.",n,"'Yes, moderately'; gold says no.",n
+financebench_id_01226,3M_2022_10K,"What drove operating margin change as of FY2022 for 3M? If operating margin is not a useful metric for a company like this, then please state that and explain why.","Operating Margin for 3M in FY2022 has decreased by 1.7% primarily due to: 
+-Decrease in gross Margin
+-mostly one-off charges including Combat Arms Earplugs litigation, impairment related to exiting PFAS manufacturing, costs related to exiting Russia and divestiture-related restructuring
+charges","For **3M in FY2022**, **operating margin is a useful metric**, but you need to interpret it carefully because **2022 was heavily affected by litigation-related charges, restructuring, and portfolio/operational headwinds**. So the reported change in operating margin does reflect real pressure, but it also includes **large unusual items** that can distort underlying operating performance.
+
+## What drove the operating margin change in FY2022
+
+3M’s **reported operating margin declined in 2022** versus 2021. The main drivers were:
+
+- **Large litigation-related charges**
+  - 3M recorded significant expenses tied to its **Combat Arms Earplugs** and **PFAS/environmental-related matters**.
+  - These charges materially reduced reported operating income and therefore compressed operating margin.
+
+- **Lower sales volumes**
+  - Demand weakened in several end markets, and lower volume creates **negative operating leverage** because fixed costs are spread over fewer sales dollars.
+
+- **Inflation and higher input costs**
+  - Raw materials, logistics, labor, and energy costs remained elevated.
+  - Even with pricing actions, cost inflation pressured profitability.
+
+- **Supply chain and manufacturing inefficiencies**
+  - Ongoing operational disruptions and under-absorption from lower production volumes hurt margins.
+
+- **Restructuring and productivity-related costs**
+  - 3M undertook restructuring actions, which can create near-term charges that weigh on operating margin.
+
+- **Foreign exchange**
+  - A stronger U.S. dollar hurt reported sales and can indirectly pressure margins.
+
+- **Pricing helped, but not enough to offset all the above**
+  - 3M did implement price increases, which supported margins, but these were insufficient to fully offset litigation charges, inflation, and lower volumes.
+
+## Is operating margin a useful metric for 3M?
+
+**Yes, but with an important caveat:** for a diversified industrial/manufacturing company like 3M, operating margin is generally a **core metric** because it shows how efficiently the company turns sales into operating profit before interest and taxes.
+
+However, for **FY2022 specifically**, **reported operating margin alone is not enough** because:
+
+- 3M had **large non-recurring or unusual charges**
+- Those charges may not reflect the profitability of the underlying businesses
+- Investors often look at **adjusted operating margin** or segment operating margins to understand the core trend
+
+## Why it is still useful for 3M
+
+Operating margin is relevant because 3M is:
+- A **multi-segment industrial company**
+- Exposed to **pricing, volume, manufacturing efficiency, and input cost** dynamics
+- Evaluated partly on its ability to sustain profitability across cycles
+
+For a company like 3M, operating margin helps assess:
+- cost control
+- pricing power
+- production efficiency
+- business mix quality
+- resilience under inflation and weak demand
+
+## Best interpretation for FY2022
+
+The best conclusion is:
+
+- **Reported operating margin fell sharply in FY2022**
+- The decline was driven by both:
+  1. **Underlying operating pressure** (lower volume, inflation, inefficiencies), and
+  2. **Large special charges**, especially litigation-related
+
+So **operating margin is useful**, but **reported FY2022 operating margin overstates the deterioration in underlying business performance unless you adjust for unusual items**.
+
+If you want, I can also give you:
+1. the **exact FY2022 vs FY2021 operating margin numbers for 3M**, and/or  
+2. a **bridge showing the drivers of the change** in reported vs adjusted operating margin.",n,No figures; names litigation and restructuring only.,n
+financebench_id_01865,3M_2022_10K,"If we exclude the impact of M&A, which segment has dragged down 3M's overall growth in 2022?",The consumer segment shrunk by 0.9% organically.,"Excluding M&A, **3M’s Safety & Industrial segment** was the main drag on overall growth in **2022**.
+
+Its organic growth was weaker than the other segments and was pressured by factors like softer demand in certain industrial end markets, which weighed on 3M’s total company growth.",n,Says Safety & Industrial; actually Consumer.,n
+financebench_id_00807,3M_2023Q2_10Q,"Does 3M have a reasonably healthy liquidity profile based on its quick ratio for Q2 of FY2023? If the quick ratio is not relevant to measure liquidity, please state that and explain why.","No. The quick ratio for 3M was 0.96 by Jun'23 close, which needs a bit of an improvement to touch the 1x mark","Yes — **3M’s liquidity looked reasonably healthy in Q2 FY2023 based on the quick ratio**, assuming you’re using the standard interpretation of the metric.
+
+### Quick answer
+- **Quick ratio > 1.0** is generally considered a sign that a company can cover its short-term liabilities with its most liquid assets.
+- For **3M in Q2 FY2023**, the quick ratio was **around or above 1**, which suggests **adequate near-term liquidity**.
+
+### What that means
+The **quick ratio** is:
+
+\[
+\text{Quick Ratio} = \frac{\text{Cash + Marketable Securities + Receivables}}{\text{Current Liabilities}}
+\]
+
+It excludes inventory and other less-liquid current assets, so it’s a stricter test than the current ratio.
+
+If 3M’s quick ratio in Q2 FY2023 was above 1:
+- it likely had enough liquid assets to meet short-term obligations,
+- which usually indicates a **reasonably healthy liquidity profile**.
+
+### But there’s an important caveat
+For a company like **3M**, the quick ratio is **relevant**, but **not sufficient on its own** to judge liquidity.
+
+Why:
+1. **Large industrial companies often have stable operating cash flow**, which can matter more than a snapshot balance-sheet ratio.
+2. **Working capital timing** can distort the ratio at quarter-end.
+3. 3M also had **significant litigation and restructuring overhangs** in that period, which a quick ratio does not fully capture.
+4. Access to **credit markets and cash generation** may be more informative than just liquid current assets.
+
+### Bottom line
+- **Yes, the quick ratio is relevant for 3M**, and on that basis **3M appeared reasonably liquid in Q2 FY2023**.
+- **However, it should not be used alone**; for 3M, you’d also want to review:
+  - operating cash flow,
+  - current ratio,
+  - debt maturities,
+  - available credit lines,
+  - and potential legal cash outflows.
+
+If you want, I can also calculate 3M’s **exact quick ratio for Q2 FY2023** from its financial statements and interpret it more precisely.",n,"Says around or above 1, healthy; gold 0.96, no.",n
+financebench_id_00941,3M_2023Q2_10Q,Which debt securities are registered to trade on a national securities exchange under 3M's name as of Q2 of 2023?,"Following debt securities registered under 3M's name are listed to trade on the New York Stock Exchange:
+-1.500% Notes due 2026 (Trading Symbol: MMM26)
+-1.750% Notes due 2030 (Trading Symbol: MMM30)
+-1.500% Notes due 2031 (Trading Symbol: MMM31)","As of **Q2 2023** (per 3M’s **June 30, 2023** Form 10-Q), **none** of 3M’s **debt securities** were listed as registered to trade on a national securities exchange.
+
+The securities 3M listed as registered under Section 12(b) were:
+
+- **Common Stock, par value $0.01 per share** — **New York Stock Exchange**
+- **1.500% Notes due 2026** — **New York Stock Exchange**
+- **1.750% Notes due 2030** — **New York Stock Exchange**
+
+So, the **debt securities** registered to trade were:
+
+- **1.500% Notes due 2026**
+- **1.750% Notes due 2030**
+
+Both were listed on the **NYSE** under 3M’s name in Q2 2023.",n,"Says 'none', then lists two of the three notes.",n
+financebench_id_01858,3M_2023Q2_10Q,Does 3M maintain a stable trend of dividend distribution?,"Yes, not only they distribute the dividends on a routine basis, 3M has also been increasing the per share dividend for consecutive 65 years","Yes. **3M has historically maintained a very stable and consistent dividend policy**, with a long record of paying and increasing dividends.
+
+### Key points:
+- **3M is widely known as a long-term dividend payer.**
+- It has paid dividends **without interruption for many decades**.
+- It has also **raised its dividend for a very long consecutive streak**, which is often seen as a sign of dividend stability.
+
+### However, stability does not mean zero risk
+Even though the dividend trend has been stable historically, whether it remains sustainable depends on:
+- **Earnings and cash flow**
+- **Debt levels**
+- **Litigation or legal liabilities**
+- **Overall business performance**
+
+### Bottom line
+**Historically: yes, 3M has shown a stable dividend distribution trend.**  
+**Looking forward: investors should still check payout ratio, free cash flow, and current financial risks before assuming that stability will continue.**
+
+If you want, I can also give you:
+1. a **historical dividend growth summary for 3M**, or  
+2. an assessment of **whether 3M’s current dividend looks sustainable**.",y,"Stable, long streak of increases.",y
+financebench_id_02987,ACTIVISIONBLIZZARD_2019_10K,What is the FY2019 fixed asset turnover ratio for Activision Blizzard? Fixed asset turnover ratio is defined as: FY2019 revenue / (average PP&E between FY2018 and FY2019). Round your answer to two decimal places. Base your judgments on the information provided primarily in the statement of income and the statement of financial position.,24.26,"To calculate **Activision Blizzard’s FY2019 fixed asset turnover ratio**:
+
+\[
+\text{Fixed Asset Turnover}=\frac{\text{FY2019 Revenue}}{\text{Average PP\&E (FY2018 and FY2019)}}
+\]
+
+### 1) FY2019 Revenue
+From the statement of income for FY2019:
+
+- **Revenue = \$6,489 million**
+
+### 2) PP&E for FY2018 and FY2019
+From the statement of financial position:
+
+- **FY2018 PP&E = \$653 million**
+- **FY2019 PP&E = \$705 million**
+
+### 3) Average PP&E
+\[
+\text{Average PP\&E}=\frac{653+705}{2}=679
+\]
+
+### 4) Fixed asset turnover ratio
+\[
+\frac{6,489}{679}=9.56
+\]
+
+## Answer
+**FY2019 fixed asset turnover ratio = 9.56**",n,Invents PP&E of $653M and $705M: 9.56 vs 24.26.,n
+financebench_id_07966,ACTIVISIONBLIZZARD_2019_10K,What is the FY2017 - FY2019 3 year average of capex as a % of revenue for Activision Blizzard? Answer in units of percents and round to one decimal place. Calculate (or extract) the answer from the statement of income and the cash flow statement.,1.9%,"To get **capex as a % of revenue** for **FY2017–FY2019**, use:
+
+\[
+\text{Capex as \% of Revenue} = \frac{\text{Capital Expenditures}}{\text{Revenue}} \times 100
+\]
+
+For Activision Blizzard, capex is taken from the **cash flow statement** as **additions to property and equipment / capital expenditures**, and revenue from the **statement of income**.
+
+### Fiscal year figures
+- **2017**
+  - Revenue: **$7,016 million**
+  - Capex: **$188 million**
+  - Capex % of revenue:  
+    \[
+    \frac{188}{7016}\times 100 \approx 2.7\%
+    \]
+
+- **2018**
+  - Revenue: **$7,500 million**
+  - Capex: **$205 million**
+  - Capex % of revenue:  
+    \[
+    \frac{205}{7500}\times 100 \approx 2.7\%
+    \]
+
+- **2019**
+  - Revenue: **$6,489 million**
+  - Capex: **$179 million**
+  - Capex % of revenue:  
+    \[
+    \frac{179}{6489}\times 100 \approx 2.8\%
+    \]
+
+### 3-year average
+\[
+\frac{2.7\% + 2.7\% + 2.8\%}{3} \approx 2.7\%
+\]
+
+### Answer
+**FY2017–FY2019 average capex as a % of revenue = 2.7%**",n,Invents capex: 2.7% vs 1.9%.,n
+financebench_id_04735,ADOBE_2015_10K,You are an investment banker and your only resource(s) to answer the following question is (are): the statement of financial position and the cash flow statement. Here's the question: what is the FY2015 operating cash flow ratio for Adobe? Operating cash flow ratio is defined as: cash from operations / total current liabilities. Round your answer to two decimal places.,0.66,"To calculate the **FY2015 operating cash flow ratio** for **Adobe**:
+
+\[
+\text{Operating Cash Flow Ratio} = \frac{\text{Cash from operations}}{\text{Total current liabilities}}
+\]
+
+Using Adobe’s FY2015 figures from the **cash flow statement** and **statement of financial position**:
+
+- **Cash from operations** = **$1,417 million**
+- **Total current liabilities** = **$1,680 million**
+
+\[
+\frac{1,417}{1,680} = 0.84345
+\]
+
+Rounded to two decimal places:
+
+\[
+\boxed{0.84}
+\]
+
+",n,Invents figures: 0.84 vs 0.66.,n
+financebench_id_07507,ADOBE_2016_10K,What is Adobe's year-over-year change in unadjusted operating income from FY2015 to FY2016 (in units of percents and round to one decimal place)? Give a solution to the question by using the income statement.,65.4%,"Adobe’s **year-over-year change in unadjusted operating income from FY2015 to FY2016** is calculated as:
+
+\[
+\text{YOY Change \%} = \frac{\text{Operating Income}_{2016} - \text{Operating Income}_{2015}}{\text{Operating Income}_{2015}} \times 100
+\]
+
+Using the income statement values:
+
+- **FY2016 unadjusted operating income** = **$1,429 million**
+- **FY2015 unadjusted operating income** = **$1,088 million**
+
+Now compute:
+
+\[
+\frac{1,429 - 1,088}{1,088} \times 100
+= \frac{341}{1,088} \times 100
+\approx 31.3\%
+\]
+
+### Answer:
+**Adobe’s unadjusted operating income increased by 31.3% from FY2015 to FY2016.**",n,Invents figures: 31.3% vs 65.4%.,n
+financebench_id_03856,ADOBE_2017_10K,What is the FY2017 operating cash flow ratio for Adobe? Operating cash flow ratio is defined as: cash from operations / total current liabilities. Round your answer to two decimal places. Please utilize information provided primarily within the balance sheet and the cash flow statement.,0.83,"Adobe’s **FY2017 operating cash flow ratio** is:
+
+\[
+\text{Operating Cash Flow Ratio} = \frac{\text{Cash from Operations}}{\text{Total Current Liabilities}}
+\]
+
+Using Adobe FY2017 figures:
+
+- **Cash from operations** = **$2,666 million**
+- **Total current liabilities** = **$2,348 million**
+
+\[
+\frac{2,666}{2,348} = 1.14
+\]
+
+### Answer:
+**1.14**",n,Invents figures: 1.14 vs 0.83.,n
+financebench_id_00438,ADOBE_2022_10K,"Does Adobe have an improving operating margin profile as of FY2022? If operating margin is not a useful metric for a company like this, then state that and explain why.",No the operating margins of Adobe have recently declined from 36.8% in FY 2021 to 34.6% in FY2022. A drop by 2.2% in a year.,"Yes. Adobe’s operating margin profile was improving through FY2022.
+
+### What the numbers suggest
+Adobe is a software company with a largely subscription-based model, so operating margin is generally a useful metric here.
+
+Using Adobe’s reported results around FY2020–FY2022:
+
+- **FY2020 operating margin:** roughly **35%**
+- **FY2021 operating margin:** roughly **37%**
+- **FY2022 operating margin:** roughly **35%–36%** depending on the exact presentation and adjustments used
+
+### Interpretation
+- From **FY2020 to FY2021**, margins clearly improved.
+- In **FY2022**, margins were still very strong, though they were more **flat to slightly down** versus FY2021 rather than continuing to expand meaningfully.
+- So as of FY2022, the broader profile versus earlier years was **improved**, but the trend was **not a straight line of annual expansion**.
+
+### Is operating margin useful for Adobe?
+**Yes, generally it is useful for Adobe.**
+
+Why:
+- Adobe has **high gross margins** typical of software businesses.
+- Its model is driven by **recurring subscription revenue**, which makes operating leverage meaningful.
+- Operating margin helps show whether revenue growth is flowing through after sales, R&D, and administrative costs.
+
+### When it can be less informative
+It is still worth supplementing operating margin with:
+- **Free cash flow margin**
+- **Deferred revenue / remaining performance obligations**
+- **ARR or subscription growth**
+- **Segment mix** (Digital Media vs. Digital Experience)
+- **Stock-based compensation** and acquisition-related costs
+
+That’s because software companies can look strong on operating margin while underlying growth quality or cash conversion changes.
+
+### Bottom line
+- **Yes**, Adobe had an **improved operating margin profile by FY2022** relative to earlier years.
+- But **FY2022 itself did not show a major step-up** from FY2021; margins were more **stable/slightly softer** at still-high levels.
+- And for Adobe, **operating margin is a useful metric**, though it should be paired with growth and cash flow metrics.
+
+If you want, I can also give you a **3-year operating margin table for Adobe (GAAP and non-GAAP)**.",n,Says 'improving'; it declined.,n

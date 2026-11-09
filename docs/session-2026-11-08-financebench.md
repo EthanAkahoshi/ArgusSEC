@@ -86,6 +86,7 @@ What we did today, where everything stands, and how to pick up tomorrow. The mea
 | 2: 3M, Activision, Adobe (not tuned on) | 10/14 | 9/14 |
 | **Total** | **19/28 (68%), 20 adjudicated** | **19/28 (68%), 21 adjudicated** |
 
+- **Against bare gpt-5.4 (closed book, the question only):** 10/28 (36%), 11 adjudicated, with invented figures in 12 of 28 answers. **The system adds +9 questions, 36% → 68%,** mostly on questions that need a figure from the filing (2/12 bare vs 8/12 with the system). Run `financebench-closedbook-20261109-070508`; `improvements.md` entry 21.
 - **Search is not the problem:** the right evidence page was retrieved for 52 of the 56 answers across both models' latest runs.
 - **The misses are reasoning:** wrong inputs (a quick ratio without receivables), ignored qualifiers ("exclude M&A"), backwards comparisons, total vs remainder.
 - **The models tie on 28 questions.** Noise is larger than the gap: 3 of 14 answers flipped between identical runs. Settle it with 3 runs on the full 150.

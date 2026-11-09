@@ -467,7 +467,8 @@ Rules for this file:
   - MGM: gpt-5.4 now says plainly that Adjusted EBIT isn't reported and labels its 5.88x as EBITDAR-based. That is honest but wrong: Adjusted EBIT can be worked out from the release (EBITDAR − rent − D&A = −1,935,362 thousand), and the gold "0" is right.
   - Pfizer spin-off: disputed gold.
   - Of the 3 remaining misses, MGM is a real model error (a related figure used in place of the one asked for). Pfizer remaining cost has a gold that misreads its source (77.78 = 700 / 0.9 − 700, treating $700M as the 90% incurred); the right answer is about $70M. Pfizer spin-off has a confirmed gold error, so adjudicated, gpt-5.4 scores **12/14** and mini 10/14.
-- **Cost:** about 2.5× the latency.
+- **Cost:** about 2.5× the latency. The price per token is higher too; it isn't measured here.
+- **Caveats:** one run per model on 14 questions, so 2 questions is within run-to-run noise. Claude graded, not a person.
 
 ### 19. Second FinanceBench batch: 14 questions on 15 untouched documents *(measured twice)*
 
@@ -511,8 +512,23 @@ Rules for this file:
 - **Validator gaps found, not fixed yet:**
   - Units in thousands (MGM, Adobe).
   - A percent stated without its calculation passes whenever any number in the passage matches.
- The price per token is higher too; it isn't measured here.
-- **Caveats:** one run per model on 14 questions, so 2 questions is within run-to-run noise. Claude graded, not a person.
+
+### 21. Closed-book baseline: bare gpt-5.4 on the same 28 questions *(measured once)*
+
+- **Accomplished:** a baseline for what the system adds. **The system answers 19/28 (68%) where bare gpt-5.4 answers 10/28 (36%), on the same questions: +9 questions, +32 points.** Adjudicated: 21/28 (75%) against 11/28 (39%).
+- **Measured by:** `financebench-closedbook-20261109-070508` (`backend/evals/financebench_closed_book.py`). The question is the only input: no documents, search, prompt or validator. It is compared with the system runs `064815` and `065025` on gpt-5.4. Graded by Claude in `_grading.csv`.
+- **Where the gap is:**
+
+  | | Bare gpt-5.4 | The system (gpt-5.4) |
+  |---|---|---|
+  | All 28 questions, official | 10/28 (36%) | 19/28 (68%) |
+  | All 28 questions, adjudicated | 11/28 (39%) | 21/28 (75%) |
+  | Questions needing a figure from the filing (12) | **2/12**: only famous capex lines | 8/12 official, 9 adjudicated |
+  | Answers stating an invented figure | **12/28** | 0 seen; figures must come from a cited quote |
+
+- **What bare gpt-5.4 got right:** yes/no and "which segment" questions about well-known companies, plus two widely reported capex figures (3M $1,577M, PepsiCo $4.6B).
+- **What it got wrong:** every ratio built from filing figures. It invented the inputs with confidence: Activision PP&E "$653M" (gold answer 24.26 vs its 9.56), Adobe operating income "$1,429M" (65.4% vs its 31.3%), MGM Adjusted EBIT "$2.36B".
+- **Caveats:** one run each, 28 questions, Claude-graded. Grading was lenient to the baseline: yes/no answers counted as right without the figure, and right answers counted even when their supporting figures were invented.
 
 ## Draft resume bullets
 
