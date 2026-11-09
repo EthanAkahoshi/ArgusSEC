@@ -10,7 +10,7 @@ RRF_K = 10
 def reciprocal_rank_fusion[T: Hashable](
     rankings: list[list[T]], k: int = RRF_K
 ) -> list[tuple[T, float]]:
-    """Fuse ranked lists by rank, not score: cosine distance and ts_rank_cd aren't on the same scale."""
+    """Fuse ranked lists by rank, not score: cosine distance and BM25 scores aren't on the same scale."""
     scores: dict[T, float] = defaultdict(float)
     for ranking in rankings:
         for rank, item in enumerate(ranking, start=1):

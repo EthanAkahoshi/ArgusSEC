@@ -3,11 +3,13 @@ import uuid
 from datetime import date
 
 from pydantic import BaseModel, computed_field
-from sqlalchemy import Select, Text, func, select, text
-from sqlalchemy.dialects.postgresql import TSQUERY
+from sqlalchemy import Select, Text, any_, func, select, text
+from sqlalchemy.dialects.postgresql import JSONB, TSQUERY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.database.models import DocumentChunk, SourceDocument
+from app.retrieval import bm25
+from app.retrieval.bm25 import CorpusStats
 
 # HNSW returns at most ef_search rows (default 40), which would cap candidate_k.
 HNSW_EF_SEARCH = 100
@@ -91,10 +93,68 @@ def keyword_terms(
 
 def or_tsquery(query: str):
     # plainto_tsquery ANDs every word, so a whole question matches almost nothing. OR the
-    # stemmed lexemes instead and let ts_rank_cd favour chunks that cover more of them.
+    # stemmed lexemes instead and let BM25 favour chunks that cover more of them.
     return func.replace(
         func.plainto_tsquery("english", query).cast(Text), "&", "|"
     ).cast(TSQUERY)
+
+
+# shortcut: stats load once per process, so a re-ingest needs a restart; move to app.state if ingest ever runs in-process.
+_stats: CorpusStats | None = None
+
+
+async def corpus_stats(connection: AsyncConnection) -> CorpusStats:
+    """Corpus-wide BM25 statistics, not limited to any ticker or year filter."""
+    global _stats
+    if _stats is None:
+        frequencies = await connection.execute(
+            text("select word, ndoc from ts_stat('select search_vector from document_chunks')")
+        )
+        totals = await connection.execute(
+            text(
+                "select count(*), avg((select sum(cardinality(positions))"
+                " from unnest(search_vector))) from document_chunks"
+            )
+        )
+        documents, average_length = totals.one()
+        _stats = CorpusStats(documents, float(average_length), dict(frequencies.all()))
+    return _stats
+
+
+def bm25_candidates(
+    terms: str, tickers: list[str] | None, fiscal_years: list[int] | None
+) -> Select:
+    """Chunks matching any query word, with the counts BM25 needs read from the stored tsvector."""
+    lexemes = func.tsvector_to_array(func.to_tsvector("english", terms))
+    words = (
+        func.unnest(DocumentChunk.search_vector)
+        .table_valued("lexeme", "positions", "weights")
+        .alias("u")
+    )
+    length = select(func.sum(func.cardinality(words.c.positions))).scalar_subquery()
+    term_frequency = (
+        select(
+            func.jsonb_object_agg(
+                words.c.lexeme, func.cardinality(words.c.positions), type_=JSONB
+            )
+        )
+        .where(words.c.lexeme == any_(lexemes))
+        .scalar_subquery()
+    )
+    matches = DocumentChunk.search_vector.op("@@")
+    statement = select(
+        DocumentChunk.id,
+        length.label("length"),
+        term_frequency.label("tf"),
+        matches(func.phraseto_tsquery("english", terms)).label("phrase"),
+        matches(func.plainto_tsquery("english", terms)).label("all_words"),
+    )
+    return (
+        _filtered(statement, tickers, fiscal_years)
+        .where(matches(or_tsquery(terms)))
+        # Repeated boilerplate ties on BM25; a fixed input order keeps the ranking repeatable.
+        .order_by(DocumentChunk.id)
+    )
 
 
 async def keyword_search(
@@ -107,20 +167,9 @@ async def keyword_search(
     terms = keyword_terms(
         query, filtered_by_ticker=bool(tickers), filtered_by_year=bool(fiscal_years)
     )
-    tsquery = or_tsquery(terms)
-    matches = DocumentChunk.search_vector.op("@@")
-    statement = (
-        _filtered(select(DocumentChunk.id), tickers, fiscal_years)
-        .where(matches(tsquery))
-        # ts_rank_cd has no idea which words are rare, so it can't favour a whole phrase alone.
-        .order_by(
-            matches(func.phraseto_tsquery("english", terms)).desc(),
-            matches(func.plainto_tsquery("english", terms)).desc(),
-            func.ts_rank_cd(DocumentChunk.search_vector, tsquery).desc(),
-        )
-        .limit(k)
-    )
-    return list((await connection.scalars(statement)).all())
+    stats = await corpus_stats(connection)
+    rows = await connection.execute(bm25_candidates(terms, tickers, fiscal_years))
+    return bm25.rank(rows, stats)[:k]
 
 
 def _passages() -> Select:

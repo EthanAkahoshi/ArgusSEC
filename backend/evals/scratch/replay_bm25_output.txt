@@ -1,0 +1,18 @@
+774 searches, 316 unique
+variant  found    MRR    run-level  kw_ms_median/max  gained  lost
+current  836/849  0.730  821/825    72/97            +0     -0
+A        842/849  0.752  824/825    91/234            +7     -1
+B        838/849  0.759  818/825    93/232            +9     -7
+
+cmp-nvda-gaming  A: +4/-0  B: +4/-6
+googl-employees-2024  A: +3/-0  B: +5/-0
+nvda-split-2021  A: +0/-1  B: +0/-1
+
+LOST A nvda-split-2021 dev-20261108-065626 run 3 "July 2021 stock split shares split ratio reverse split forward split 10-K" evidence 0 (current rank 6)
+LOST B nvda-split-2021 dev-20261108-065626 run 3 "July 2021 stock split shares split ratio reverse split forward split 10-K" evidence 0 (current rank 6)
+LOST B cmp-nvda-gaming dev-20261108-071244 run 2 "Gaming revenue" evidence 0 (current rank 8)
+LOST B cmp-nvda-gaming dev-20261108-071244 run 2 "Gaming revenue" evidence 1 (current rank 8)
+LOST B cmp-nvda-gaming dev-20261108-072726 run 2 "Gaming revenue" evidence 0 (current rank 8)
+LOST B cmp-nvda-gaming dev-20261108-072726 run 2 "Gaming revenue" evidence 1 (current rank 8)
+LOST B cmp-nvda-gaming dev-20261108-073636 run 2 "Gaming revenue" evidence 0 (current rank 8)
+LOST B cmp-nvda-gaming dev-20261108-073636 run 2 "Gaming revenue" evidence 1 (current rank 8)

@@ -1,0 +1,65 @@
+question_id,run,citation,sentence,quote,supported
+nvda-employees-2025,2,1,"NVIDIA had approximately 36,000 employees at the end of fiscal 2025 [1].","As of the end of fiscal year 2025, we had approximately 36,000 employees in 38 countries; 27,100 were engaged in research and development and 8,900 were engaged in sales, marketing, operations, and administrative positions.",
+cmp-aws-ic-2024,2,2,"- Microsoft Intelligent Cloud revenue, fiscal 2024: $105,362 million [2]","| Revenue |  |  |  |
+| Intelligent Cloud | 105,362 | 87,907 | 20% |",
+nvda-margin-2024,1,1,NVIDIA's gross margin in fiscal 2024 was 72.7% [1].,Our overall gross margin increased to 72.7% in fiscal year 2024 from 56.9% in fiscal year 2023.,
+nvda-margin-2024,2,1,NVIDIA's gross margin in fiscal 2024 was 72.7% [1].,Our overall gross margin increased to 72.7% in fiscal year 2024 from 56.9% in fiscal year 2023.,
+cmp-capex-2024,3,2,"Microsoft’s fiscal 2024 additions to property and equipment were $44.477 billion, while Alphabet’s fiscal 2024 purchases of property and equipment were $52.535 billion, so Alphabet’s figure was higher by $8.058 billion[1][2].","| Purchases of property and equipment | (31,485) | (32,251) | (52,535) |",
+googl-useful-life,3,1,Alphabet changed the estimated useful life of its servers effective fiscal 2023 from four years to six years[1].,"In January 2023, we completed an assessment of the useful lives of our servers and network equipment and adjusted the estimated useful life of our servers from four years to six years and the estimated useful life of certain network equipment from five years to six years . This change in accounting estimate was effective beginning in fiscal year 2023.",
+cmp-nvda-gaming,2,2,"NVIDIA's Gaming revenue increased by $1.380 billion from fiscal 2023 to fiscal 2024, which was a 15% increase[1][2].",Gaming revenue for fiscal year 2024 was up 15%. The increase reflects higher sell-in to partners following the normalization of channel inventory levels and growing demand.,
+cmp-capex-2024,2,2,"Microsoft’s fiscal 2024 additions to property and equipment were $44,477 million, while Alphabet’s fiscal 2024 purchases of property and equipment were $52,535 million, so Alphabet’s figure was higher by $8,058 million [1][2].","| Purchases of property and equipment | (31,485) | (32,251) | (52,535) |",
+aapl-outsourcing,3,1,"Apple’s fiscal 2024 10-K says its outsourcing partners are located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam[1].","Substantially all of the Company's manufacturing is performed in whole or in part by outsourcing partners located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam,",
+nvda-revenue-2024,2,1,"NVIDIA's total revenue in fiscal 2024 was $60,922 million[1].","| Total revenue | $60,922 | $26,974 | $26,914 |",
+nvda-split-2024,3,1,"NVIDIA executed a ten-for-one stock split in June 2024, meaning each shareholder of record received nine additional shares for each share held[1].","In May 2024, we announced a ten-for-one stock split, or the Stock Split, of our issued common stock, which was effected through the filing of an amendment to the Company's Restated Certificate of Incorporation, or the Amendment, with the Secretary of the State of Delaware. In June 2024, the Company filed the Amendment to effect the Stock Split and proportionately increased the number of shares of the Company's authorized common stock from 8.0 billion to 80.0 billion. Shareholders of record at the close of market on June 6, 2024 received nine additional shares of common stock, distributed after the close of market on June 7, 2024.",
+cmp-rd-2024,1,2,"- Microsoft fiscal 2024 research and development: $29,510 million [2]","| Research and development | $29,510 | $27,195 | 9% |",
+cmp-capex-2024,3,1,"Microsoft’s fiscal 2024 additions to property and equipment were $44.477 billion, while Alphabet’s fiscal 2024 purchases of property and equipment were $52.535 billion, so Alphabet’s figure was higher by $8.058 billion[1][2].","| Additions to property and equipment | (44,477) | (28,107) | (23,886) |",
+msft-net-income-2024,1,1,"Microsoft's net income in fiscal 2024 was $88,136 million[1].","| Net income | $88,136 | $72,361 | $72,738 |",
+googl-wiz,2,1,"Alphabet agreed to pay $32.0 billion to acquire Wiz, subject to closing adjustments, in an all-cash transaction[1].","In March 2025, we entered into a definitive agreement to acquire Wiz, Inc. (""Wiz""), a leading cloud security platform, for $32.0 billion, subject to closing adjustments, in an all-cash transaction.",
+nvda-split-2021,3,1,"NVIDIA executed a four-for-one stock split in July 2021: each stockholder of record received three additional shares for every share held on the record date, and the company retroactively adjusted share, equity award, and per-share amounts to reflect the split [1].","On July 19, 2021, we executed a four-for-one stock split of our common stock, such that each stockholder of record at the close of business on June 21, 2021 received a dividend of three additional shares of common stock for every share held on the record date, or the Stock Split. All share, equity award, and per share amounts and related shareholders' equity balances presented herein have been retroactively adjusted to reflect the Stock Split.",
+cmp-nvda-rd,1,2,"- FY2025 research and development expenses: $12,914 million[2]","| Research and development expenses | $12,914 | $8,675 | $4,239 | 49% |",
+msft-capex-2025,2,1,Microsoft's additions to property and equipment in fiscal 2025 were $64.551 billion[1].,"| Additions to property and equipment | (64,551) | (44,477) | (28,107) |",
+amzn-aws-2023,3,1,"AWS net sales in 2023 were $90,757 million for Amazon[1].","| AWS | 80,096 | 90,757 |",
+nvda-revenue-2024,1,1,"NVIDIA's total revenue in fiscal 2024 was $60,922 million[1].","| Revenue | $60,922 | $26,974 | $26,914 |",
+cmp-amzn-sales,2,1,"Amazon's total net sales increased from $513,983 million in 2022 to $637,959 million in 2024, an increase of $123,976 million[1].","| Total net sales | 513,983 | 574,785 | 637,959 |",
+cmp-amzn-sales,1,1,"Amazon's consolidated total net sales increased from $513,983 million in fiscal 2022 to $637,959 million in fiscal 2024, an increase of $123,976 million[1].","| Total net sales | 513,983 | 574,785 | 637,959 |",
+msft-layoff,1,1,"Microsoft reduced its workforce by approximately 10,000 jobs in fiscal 2023[1].","First, we reduced our overall workforce by approximately 10,000 jobs through the third quarter of fiscal year 2023 related to the Q2 charge, which represents less than 5% of our total employee base.",
+amzn-subs-2024,2,1,"Amazon's subscription services net sales in 2024 were $44,374 million[1].","| Subscription services (5) | 35,218 | 40,209 | 44,374 |",
+nvda-margin-2024,3,1,NVIDIA's fiscal 2024 gross margin was 72.7%[1].,Our overall gross margin increased to 72.7% in fiscal year 2024 from 56.9% in fiscal year 2023.,
+msft-net-income-2024,3,1,"Microsoft's net income in fiscal 2024 was $88,136 million[1].","| Net income | $88,136 | $72,361 | $72,738 |",
+msft-pbp-2025,2,1,"Microsoft's Productivity and Business Processes segment revenue in fiscal 2025 was $120,810 million[1].","| Revenue | $120,810 | $106,820 | $94,151 |",
+aapl-greater-china-2024,3,1,"Apple's Greater China net sales in fiscal 2024 were $66,952 million[1].","| Greater China | 66,952 | (8)% | $72,559 | (2)% | $74,200 |",
+aapl-sales-2022,2,1,"Apple's total net sales in fiscal 2022 were $394,328 million[1].","| Total net sales | 394,328 | 365,817 | 274,515 |",
+cmp-aws-ic-2024,1,1,"AWS net sales in 2024 were $107,556 million, while Microsoft’s Intelligent Cloud segment revenue for fiscal 2024 was $105,362 million, so AWS was higher by $2,194 million[1][2].","| AWS | 90,757 | 107,556 |",
+cmp-msft-revenue,3,2,"Microsoft’s total revenue increased from fiscal 2023 to fiscal 2024 by $33,207 million, rising from $211,915 million to $245,122 million[1][2].","| Total revenue | 245,122 | 211,915 | 198,270 |",
+amzn-intl-loss-2023,3,1,"Amazon's International segment operating loss in 2023 was $2,656 million [1].","| International |  |  |  |
+| Net sales | $127,787 | $118,007 | $131,200 |
+| Operating expenses | 128,711 | 125,753 | 133,856 |
+| Operating loss | $(924) | $(7,746) | $(2,656) |",
+cmp-aws-ic-2024,3,1,"AWS net sales in Amazon’s fiscal 2024 were $107,556 million, and Microsoft’s Intelligent Cloud segment revenue in fiscal 2024 was $105,362 million, so AWS was higher by $2,194 million[1][2].","| AWS | 80,096 | 90,757 | 107,556 |",
+googl-useful-life,1,1,"This was a change in accounting estimate, and Alphabet said it reduced depreciation expense in 2023[1][2].","In January 2023, we completed an assessment of the useful lives of our servers and network equipment and adjusted the estimated useful life of our servers from four years to six years and the estimated useful life of certain network equipment from five years to six years . This change in accounting estimate was effective beginning in fiscal year 2023.",
+amzn-intl-loss-2023,1,1,"Amazon's International segment operating loss in 2023 was $2,656 million[1].","| International |  |
+| Net sales | $127,787 | $118,007 | $131,200 |
+| Operating expenses | 128,711 | 125,753 | 133,856 |
+| Operating loss | $(924) | $(7,746) | $(2,656) |",
+cmp-nvda-rd,1,1,"- FY2024 research and development expenses: $8,675 million[1]","| Research and development expenses | $8,675 | $7,339 | $1,336 | 18% |",
+cmp-nvda-gaming,2,1,"NVIDIA's Gaming revenue increased by $1.380 billion from fiscal 2023 to fiscal 2024, which was a 15% increase[1][2].","| Gaming | 10,447 | 9,067 | 12,462 |",
+amzn-subs-2024,3,1,"Amazon's subscription services net sales in 2024 were $44,374 million[1].","| Subscription services (5) | 35,218 | 40,209 | 44,374 |",
+cmp-googl-cloud,2,2,"Google Cloud revenue increased from $33,088 million in 2023 to $43,229 million in 2024, a rise of $10,141 million, or about 31%[1][2].","| Year Ended December 31, 2023 | Year Ended December 31, 2024 | $ Change | % Change |
+| Consolidated revenues | $307,394 | $350,018 | $42,624 | 14% |
+• Revenues were $350.0 billion, an increase of 14% year over year, primarily driven by an increase in Google Services revenues of $32.4 billion, or 12%, and an increase in Google Cloud revenues of $10.1 billion, or 31%. ",
+aapl-buyback-2024,2,1,Apple spent $95.0 billion repurchasing its common stock during fiscal 2024[1].,"During 2024, the Company repurchased 499 million shares of its common stock for $ 95.0 billion.",
+googl-network-2023,2,1,"Google Network revenues in 2023 were $31,312 million[1].","| Google Network | 32,780 | 31,312 |",
+aapl-americas-2023,3,1,"Apple's Americas segment net sales in fiscal 2023 were $162,560 million [1].","| Americas: |  |  |  |
+| Net sales | $162,560 | $169,658 | $153,306 |",
+aapl-iphone-2023,1,1,"Apple's iPhone net sales in fiscal 2023 were $200,583 million[1].","| iPhone (1) | $200,583 | (2)% | $205,489 | 7% | $191,973 |",
+cmp-nvda-rd,2,1,NVIDIA's research and development expenses increased from fiscal 2024 to fiscal 2025[1].,"| Research and development expenses | $12,914 | $8,675 | $4,239 | 49% |",
+msft-ic-2024,2,1,"Microsoft's Intelligent Cloud segment revenue in fiscal 2024 was $105,362 million [1].","| Revenue |  |  |  |
+| Productivity and Business Processes | $77,728 | $69,274 | $63,364 |
+| Intelligent Cloud | 105,362 | 87,907 | 74,965 |
+| More Personal Computing | 62,032 | 54,734 | 59,941 |",
+googl-wiz,3,1,"Alphabet agreed to pay $32.0 billion to acquire Wiz, subject to closing adjustments, in an all-cash transaction[1].","In March 2025, we entered into a definitive agreement to acquire Wiz, Inc. (""Wiz""), a leading cloud security platform, for $32.0 billion, subject to closing adjustments, in an all-cash transaction.",
+msft-nuance,3,1,"Microsoft's Nuance Communications acquisition had a total purchase price of $18.8 billion, and the filing also shows the allocated total as $18,761 million[1].","On March 4, 2022 , we completed our acquisition of Nuance Communications, Inc. (""Nuance"") for a total purchase price of $ 18.8 billion, consisting primarily of cash.
+| Total | $18,761 |",
+nvda-split-2024,1,1,"The filing says shareholders of record at the close of market on June 6, 2024 received nine additional shares, and all share, equity award, and per share amounts were retroactively adjusted to reflect the split[1].","In June 2024, we executed a ten-for-one stock split of our common stock. All share, equity award, and per share amounts and related shareholders' equity balances presented herein have been retroactively adjusted to reflect the Stock Split.",
+googl-network-2023,1,1,"Google Network revenues in 2023 were $31,312 million[1].","| Google Network | 31,701 | 32,780 | 31,312 |",
+googl-fitbit,2,1,Alphabet closed the Fitbit acquisition in early January 2021 and said it was for $2.1 billion [1][2].,"In January 2021, we closed the acquisition of Fitbit, a leading wearables brand for $ 2.1 billion.",
