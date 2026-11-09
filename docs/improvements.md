@@ -362,6 +362,27 @@ Rules for this file:
   - A team of two agents removed the `ts_rank_cd` search and version B, and updated the retrieval README (`03b7fdf`, merged in `319d45a`).
   - Claim it as "better retrieval, accuracy unchanged", never as an accuracy gain. It has no held-out score, because both held-out sets are spent, so the headline table is unchanged.
 
+### 14. Citation support score, graded blind with planted errors *(measured once)*
+
+- **Why:** every eval summary said "Claim support (hand): not graded yet". For a citation-focused assistant, whether each citation actually backs its sentence is the headline quality number.
+- **By doing:**
+  - `backend/evals/build_citation_set.py` samples one citation per answered non-refusal question from both held-out runs (`test-20261108-010804`, `test2-20261108-083950`), seeded.
+  - It plants 8 unsupported decoys, each replacing its source row so nothing repeats: 4 with a figure's digits swapped and 4 with a same-ticker quote that doesn't back the sentence.
+  - The answer key was kept outside the repo. The script regenerates it deterministically, given a path outside the repo.
+  - A Claude agent graded all 84 rows blind. It never saw the key, the build script or the run files, and read each quote in the filing with its table headers.
+  - The rule was "y" only if the quote supports every claim: figure, unit, period, company and line item.
+- **Result:**
+  - **The grader caught 8 of 8 planted errors.**
+  - **67 of 76 real citations (88%) fully support their sentence**: 37/41 on test and 30/35 on test2. The graded sheet is `backend/evals/citation_grading/sheet_graded_claude.csv`.
+- **The 9 unsupported citations:**
+  - 5 are comparison answers whose sentence combines figures from two sources under one citation, which backs only one side (`C43`, `C57`, `C80`), or an earlier-year figure missing from the quote (`C07`, `C71`).
+  - 2 are summaries that claim more than the quote says (`C24`, `C27`).
+  - 2 are figures more precise than the quote (`C28`, and `C51` "$62.184B" for a quoted $62.2B).
+  - The precision case is the same one the held-out misses showed (entry 12).
+- **Caveats:**
+  - It was graded by Claude, not by hand. `sheet.csv` is untouched for a blind hand grade.
+  - The rule is strict: it judges each citation alone, so a comparison sentence whose two citations together support it still counts as unsupported for each citation. That points to a fix: one citation per figure in comparison sentences.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.
