@@ -52,3 +52,4 @@ def test_evidence_pages_are_one_based():
     store, ids = store_with({"first": "a b", "second": "c d"})
     assert hits_evidence(store, [ids["first"]], wanted)
     assert not hits_evidence(store, [ids["second"]], wanted)
+

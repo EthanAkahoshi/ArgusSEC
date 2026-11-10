@@ -1,5 +1,6 @@
 import ast
 import html
+import math
 import operator
 import re
 import uuid
@@ -39,13 +40,23 @@ PERCENT = re.compile(rf"(?<![\d,.])({NUMBER})\)?\s*(?:%|percent\b)", re.IGNORECA
 UNIT = {"million": 1e6, "billion": 1e9, "trillion": 1e12}
 # Filing tables are in millions, so "33,088" in a table backs "$33.1 billion" in an answer.
 TABLE_UNIT = UNIT["million"]
+# Earnings releases state tables "(In thousands)". Only a passage that says so gets that scale, as
+# multiplying every number by 1,000 too would back far more unrelated figures. It adds to millions
+# rather than replacing it: 10-K headers say "In millions, except ... shares in thousands".
+THOUSANDS = re.compile(r"\bin thousands\b", re.IGNORECASE)
 # "1.57x" or "1.6 times". The "x" must touch the number and no letter may precede it, so the
 # product name "A100X" and the multiplication "281,724 × 100" aren't ratios (held-out answers had both).
 # "times" only after a decimal, so "4 times a year" isn't one either.
 RATIO = re.compile(rf"(?<![\w,.])({NUMBER})x(?!\w)|(?<![\w,.])(\d+\.\d+)\s+times\b", re.IGNORECASE)
-ARITHMETIC = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+ARITHMETIC = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Pow: operator.pow
+}
+# Growth over n years needs a root, "** (1 / n)"; nothing a filing asks needs more than 12 periods,
+# and a bigger exponent only risks overflow (FinanceBench Lockheed CAGR, financebench_id_03718).
+MAX_EXPONENT = 12
 # "%" stays, so "10% * 700" is refused rather than read as 10 * 700; the rules say to use 100.
-CALCULATION_SYMBOLS = str.maketrans({"−": "-", "×": "*", "÷": "/"} | dict.fromkeys("$,"))
+# "^" is what models write for a power; in Python it's XOR.
+CALCULATION_SYMBOLS = str.maketrans({"−": "-", "×": "*", "÷": "/", "^": "**"} | dict.fromkeys("$,"))
 # Bounds parsing, so a pathological expression can't exhaust the parser's recursion.
 MAX_CALCULATION_CHARS = 300
 # Numbers a calculation may use that no quote states: counts for averaging (2 years, 4 quarters,
@@ -53,6 +64,15 @@ MAX_CALCULATION_CHARS = 300
 FREE_CONSTANTS = {float(n) for n in range(1, 13)} | {100.0, 360.0, 365.0}
 # A result may be written as it is, as a percent, or in a quote's millions, billions or trillions.
 RESULT_SCALES = (1, 100, *UNIT.values())
+# A figure this close to a calculation's result, but not equal to it, is a mis-copy of the result:
+# gpt-5.4 wrote 95.36 days for 93.858 and 10.6% for 10.285 (FinanceBench, entry 26).
+NEAR_MISS = 0.05
+YEAR = re.compile(r"(?:19|20)\d{2}")
+# A claimed result and the answer's figure may differ by a percent or one unit: 0.397 and 39.7%,
+# 9,981 and 9.98 (billion), in either direction.
+CLAIM_SCALES = (1, 100, 0.01, 1000, 0.001)
+# Not glued to a letter, so the "22" of "FY22" isn't a figure (two FinanceBench answers in the replay).
+STANDALONE_NUMBER = re.compile(rf"(?<![\w,.]){NUMBER}")
 # Layout only: curly quotes fold, while table pipes, bullets, hyphens, dashes and "$" are ignored,
 # which also removes "| - | - |" separator rows. Letters and digits are never touched.
 LAYOUT = str.maketrans(
@@ -252,14 +272,21 @@ def ratios_in(text: str) -> list[Figure]:
 
 
 def evaluate(node: ast.expr) -> float:
-    """Plain arithmetic only. A name, call, power or anything else raises ValueError."""
+    """Plain arithmetic and bounded powers only. A name, call or anything else raises ValueError."""
     match node:
         case ast.Constant(value=int() | float() as value) if not isinstance(value, bool):
             return float(value)
         case ast.UnaryOp(op=ast.USub(), operand=operand):
             return -evaluate(operand)
         case ast.BinOp(left=left, op=op, right=right) if type(op) in ARITHMETIC:
-            return ARITHMETIC[type(op)](evaluate(left), evaluate(right))
+            base, exponent = evaluate(left), evaluate(right)
+            # A fractional power of a negative number is complex in Python, not an error.
+            if isinstance(op, ast.Pow) and (abs(exponent) > MAX_EXPONENT or (base < 0 and not exponent.is_integer())):
+                raise ValueError("power out of bounds")
+            value = ARITHMETIC[type(op)](base, exponent)
+            if not math.isfinite(value):
+                raise ValueError("not finite")
+            return value
     raise ValueError("not plain arithmetic")
 
 
@@ -275,8 +302,8 @@ def calculated(
     quoted = {figure(n, n).value for quote in quotes for n in ANY_NUMBER.findall(quote)} | FREE_CONSTANTS
     results, steps, problems = [], [], []
     for calculation in calculations:
-        # The model appends its own "= 1.88x" (FinanceBench AMD quick ratio, wrong); code works
-        # the result out, so the claim is dropped rather than rejected as an unquoted input.
+        # "expression = figure as the answer states it". The figure isn't an input; claim_problems
+        # checks it (FinanceBench AMD once claimed a wrong "= 1.88x").
         calculation = calculation.split("=")[0].strip()
         label = f'Calculation "{calculation[:120]}"'
         if strays := [n for n in ANY_NUMBER.findall(calculation) if figure(n, n).value not in quoted]:
@@ -289,10 +316,84 @@ def calculated(
             value = evaluate(tree)
             steps += [evaluate(node) for node in ast.walk(tree) if isinstance(node, ast.BinOp)]
         except (SyntaxError, ValueError, ZeroDivisionError, OverflowError):
-            problems.append(f"{label} isn't plain arithmetic. Use numbers from your quotes, + - * / and brackets only.")
+            problems.append(
+                f"{label} isn't plain arithmetic. Use numbers from your quotes, + - * / ** and brackets only; "
+                "for a growth rate over n years use (end / start) ** (1 / n) - 1."
+            )
             continue
         results.append((calculation, value))
     return results, steps, problems
+
+
+def claim_problems(calculations: list[str], results: Sequence[tuple[str, float]], answer: str) -> list[str]:
+    """Tie each `expression = figure` to the answer: the answer must state that figure, and the
+    figure, at the precision the answer writes it, must round to what code works out.
+
+    The answer decides, not the claim: "= 0.3971x" for 0.39728 is fine when the answer says 39.7%.
+    gpt-5.4's working gave Corning's DPO as 63.86 while its answer said 44.43 (entry 28), too far
+    off for the near-miss check, but caught once the calculation names its figure.
+    """
+    values = dict(results)
+    text = MARKER.sub("", answer)
+    shown = [figure(n, n) for n in STANDALONE_NUMBER.findall(text)] + amounts_in(text)
+    problems = []
+    for calculation in calculations:
+        expression, _, claimed = calculation.partition("=")
+        found = ANY_NUMBER.findall(claimed.rpartition("=")[2])
+        if not found or expression.strip() not in values:
+            continue
+        claim, result = figure(found[0], found[0]), abs(values[expression.strip()])
+        label = f'Calculation "{expression.strip()[:120]}"'
+        stated = [
+            f for f in shown
+            if any(abs(f.value - claim.value * s) <= max(f.margin, claim.margin * s) for s in CLAIM_SCALES)
+        ]
+        if not stated:
+            problems.append(
+                f"{label} = {claimed.strip()} isn't a figure your answer states. "
+                "Write the answer's figure exactly as the calculation gives it."
+            )
+        elif not any(abs(f.value - result * s) <= f.margin for f in stated for s in (*RESULT_SCALES, 0.001)):
+            problems.append(
+                f"{label} gives {result:.6g}, but the answer says {stated[0].text}. "
+                "State the figure your calculation gives, rounded as the question asks."
+            )
+    return problems
+
+
+def misstated_results(
+    answer: str, results: Sequence[tuple[str, float]], steps: Sequence[float], quotes: list[str]
+) -> list[str]:
+    """Figures within NEAR_MISS of a calculation's result that don't round to it, and nothing else states.
+
+    The model writes `calculations` and the answer in one pass, so it never sees what code works out;
+    a figure it copies wrong would otherwise pass whenever some other check happens to back it.
+    """
+    text = MARKER.sub("", answer)
+    # Another step written as a percent (1.7% for 131 / 7,500), or a quote restated in billions
+    # ($5.253 billion for 5,253) is a figure in its own right, not a mis-copy (replay, entry 27).
+    quoted = [figure(n, n).value for quote in quotes for n in ANY_NUMBER.findall(quote)]
+    backed = [abs(v) * s for v in [*steps, *quoted] for s in (1, 100, 0.001)]
+    # Only a figure with a unit word can be a result restated one unit up, as $9.98 billion for 9,981.
+    with_unit = {m[1] for m in AMOUNT.finditer(text)}
+    problems = []
+    for found in dict.fromkeys(STANDALONE_NUMBER.findall(text)):
+        claim = figure(found, found)
+        if YEAR.fullmatch(found) or not claim.value or is_stated(claim, backed):
+            continue
+        scales = (1, 100, 0.001) if found in with_unit else (1, 100)
+        for calculation, result in results:
+            targets = [abs(result) * scale for scale in scales if result]
+            if any(abs(claim.value - t) <= claim.margin for t in targets):
+                break
+            if any(abs(claim.value - t) <= NEAR_MISS * t for t in targets):
+                true = min(targets, key=lambda t: abs(claim.value - t))
+                problems.append(
+                    f'Calculation "{calculation[:120]}" gives {true:.6g}, but the answer says {found}. '
+                    "State the figure your calculation gives, rounded as the question asks."
+                )
+                break
+    return problems
 
 
 def unsupported_figures(
@@ -307,7 +408,13 @@ def unsupported_figures(
     source = "\n".join(passage.content for passage in passages)
     numbers = [figure(found, found).value for found in ANY_NUMBER.findall(source)]
     # shortcut: any matching number backs a percent, because table cells often drop the "%" sign.
-    amounts = [f.value for f in amounts_in(source)] + numbers + [n * TABLE_UNIT for n in numbers]
+    in_thousands = [
+        figure(found, found, 1e3).value
+        for passage in passages
+        if THOUSANDS.search(passage.content)
+        for found in ANY_NUMBER.findall(passage.content)
+    ]
+    amounts = [f.value for f in amounts_in(source)] + numbers + [n * TABLE_UNIT for n in numbers] + in_thousands
     inputs = [f for f in amounts_in(answer) + table_figures_in(answer) if f.value]
     percents = percents_in(answer)
     worked = [abs(result) * scale for result in results for scale in RESULT_SCALES]
@@ -391,8 +498,10 @@ def validate(
     problems += marker_problems(draft)
     for citation in kept:
         problems += citation_problems(citation, ledger)
-    results, steps, calculation_problems = calculated(draft.calculations, [citation.quote for citation in kept])
-    problems += calculation_problems
+    quotes = [citation.quote for citation in kept]
+    results, steps, calculation_problems = calculated(draft.calculations, quotes)
+    problems += calculation_problems + misstated_results(draft.answer, results, steps, quotes)
+    problems += claim_problems(draft.calculations, results, draft.answer)
     found = {citation.number: find_passage(ledger, citation.chunk_id) for citation in kept}
     # With no markers the citations were just dropped, so every figure would look unsourced and
     # send the model off to search again when it only needs to add markers.

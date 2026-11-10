@@ -13,6 +13,8 @@ import argparse
 import asyncio
 import csv
 import json
+import os
+import pickle
 import re
 import sys
 import time
@@ -46,12 +48,14 @@ from app.retrieval import bm25
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.retrieval.queries import SourcePassage, keyword_terms
 from app.retrieval.retriever import CANDIDATE_K, embed_query
-from evals.eval_answers import git_state, percentile
+from evals.eval_answers import environment, git_state, percentile
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "financebench"
 GATE_DIR = DATA_DIR / "gate"
 EMBEDDINGS_DIR = DATA_DIR / "embeddings"
 RUNS_DIR = Path(__file__).parent / "runs"
+# Shared with bench_retrieval, so a run's searches can be replayed offline without new embeddings.
+QUERY_EMBEDDINGS = RUNS_DIR / "embeddings.pkl"
 NAMESPACE = uuid.UUID("6f1c2a52-3b0e-4f43-9d55-8a51f1c0b7e1")
 EMBED_BATCH = 100
 
@@ -113,6 +117,8 @@ class Store:
     counts: dict[uuid.UUID, Counter]
     joined: dict[uuid.UUID, str]
     stats: bm25.CorpusStats
+    # Query text -> embedding, merged into QUERY_EMBEDDINGS when the run ends.
+    queries: dict[str, list[float]] = field(default_factory=dict)
 
 
 def document_info() -> dict[str, dict]:
@@ -196,7 +202,9 @@ def keyword_ranking(store: Store, query: str, ids: list[uuid.UUID]) -> list[uuid
 async def search(store: Store, openai: AsyncOpenAI, query: str, document: str | None) -> list[SourcePassage]:
     """Semantic and keyword rankings fused as in retriever.search, over the documents in memory."""
     ids = store.order[document] if document else list(store.passages)
-    query_vector = np.asarray(await embed_query(openai, query))
+    if query not in store.queries:
+        store.queries[query] = await embed_query(openai, query)
+    query_vector = np.asarray(store.queries[query])
     similarity = {chunk_id: float(store.vectors[chunk_id] @ query_vector) for chunk_id in ids}
     semantic = sorted(ids, key=lambda chunk_id: -similarity[chunk_id])[:CANDIDATE_K]
     fused = reciprocal_rank_fusion([semantic, keyword_ranking(store, query, ids)])
@@ -211,6 +219,8 @@ class Deps:
     ledger: dict[uuid.UUID, SourcePassage] = field(default_factory=dict)
     searches: int = 0
     reads: int = 0
+    # What each search returned, in order, so retrieval can be replayed and compared offline.
+    retrieved: list[dict] = field(default_factory=list)
 
 
 fb_agent = Agent(
@@ -255,7 +265,9 @@ async def search_documents(ctx: RunContext[Deps], query: str, document: str | No
     deps.searches += 1
     if document and document not in deps.store.order:
         return f"No document titled {document!r}. The titles are: {', '.join(deps.store.order)}."
-    return recorded(deps, await search(deps.store, deps.openai, query, document))
+    passages = await search(deps.store, deps.openai, query, document)
+    deps.retrieved.append({"query": query, "document": document, "chunks": [str(p.chunk_id) for p in passages]})
+    return recorded(deps, passages)
 
 
 @fb_agent.tool
@@ -363,8 +375,11 @@ async def run_once(openai: AsyncOpenAI, store: Store, question: dict, model_name
         "evidence_retrieved": hits_evidence(store, deps.ledger, wanted),
         "evidence_cited": hits_evidence(store, cited, wanted),
         "searches": searches_in(messages),
+        "retrieved": deps.retrieved,
         "seconds": round(time.monotonic() - started, 1),
         "input_tokens": usage.input_tokens,
+        # Billed at about a tenth of the input price, so cost needs it separately.
+        "cached_input_tokens": usage.cache_read_tokens,
         "output_tokens": usage.output_tokens,
     }
 
@@ -390,6 +405,16 @@ def summary(records: list[dict]) -> list[str]:
     ]
 
 
+def save_query_embeddings(queries: dict[str, list[float]], model_key: tuple) -> None:
+    # Merged and swapped in whole, so runs in parallel each add their queries instead of
+    # clobbering the file or leaving it half-written for the next run's load.
+    saved = pickle.loads(QUERY_EMBEDDINGS.read_bytes()) if QUERY_EMBEDDINGS.exists() else {}
+    merged = {**(saved if saved.get("model") == model_key else {}), **queries, "model": model_key}
+    temporary = QUERY_EMBEDDINGS.with_name(f"{QUERY_EMBEDDINGS.name}.{os.getpid()}.tmp")
+    temporary.write_bytes(pickle.dumps(merged))
+    temporary.replace(QUERY_EMBEDDINGS)
+
+
 def write_grading_sheet(records: list[dict], path: Path) -> None:
     columns = ["id", "doc_name", "question", "gold", "answer", "correct", "note"]
     with path.open("w", encoding="utf-8", newline="") as sheet:
@@ -404,24 +429,37 @@ async def main() -> None:
     parser.add_argument("--yes", action="store_true", help="confirm the cost")
     parser.add_argument("--model", default=settings.OPENAI_CHAT_MODEL, help="answering model; the app's by default")
     parser.add_argument("--documents", nargs="+", help="only these converted documents; all by default")
+    parser.add_argument("--exclude", nargs="+", type=Path, default=[], help="skip questions answered in these run files")
+    parser.add_argument("--ids", nargs="+", help="only these question ids, e.g. financebench_id_00591")
     args = parser.parse_args()
     if not args.yes:
         parser.error("this spends money; add --yes to confirm")
 
     doc_names = args.documents or sorted(p.stem for p in GATE_DIR.glob("*.json") if p.stem != "pages")
+    answered = {json.loads(line)["id"] for run in args.exclude for line in run.read_text(encoding="utf-8").splitlines()[1:]}
     lines = (DATA_DIR / "financebench_open_source.jsonl").read_text(encoding="utf-8").splitlines()
-    questions = [q for q in map(json.loads, lines) if q["doc_name"] in doc_names][: args.limit]
+    questions = [
+        q for q in map(json.loads, lines)
+        if q["doc_name"] in doc_names and q["financebench_id"] not in answered
+        and (not args.ids or q["financebench_id"] in args.ids)
+    ][: args.limit]
     openai = AsyncOpenAI(api_key=settings.OPENAI_API_KEY.get_secret_value(), max_retries=8)
     store = await load_store(openai, doc_names)
+    model_key = settings.OPENAI_EMBEDDING_MODEL, settings.OPENAI_EMBEDDING_DIMENSIONS
+    saved = pickle.loads(QUERY_EMBEDDINGS.read_bytes()) if QUERY_EMBEDDINGS.exists() else {}
+    if saved.get("model") == model_key:
+        store.queries = {query: vector for query, vector in saved.items() if query != "model"}
 
     RUNS_DIR.mkdir(exist_ok=True)
     path = RUNS_DIR / f"financebench-preview-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.jsonl"
     meta = {
         "setting": "preview: in-memory search, shared store",
         "documents": doc_names,
+        "excluded_runs": [run.stem for run in args.exclude],
         "questions": len(questions),
         "model": args.model,
         "code": git_state(),
+        **environment(),
     }
     records = []
     with path.open("w", encoding="utf-8") as output:
@@ -433,6 +471,7 @@ async def main() -> None:
             output.flush()
             print(f"{record['id']} {record['status']:<9} evidence {record['evidence_retrieved']!s:<5} {record['seconds']}s", flush=True)
     write_grading_sheet(records, path.with_name(f"{path.stem}_grading.csv"))
+    save_query_embeddings(store.queries, model_key)
     print(f"\n{path.name}: {meta}\n" + "\n".join(summary(records)))
 
 

@@ -14,7 +14,10 @@ the script can't tell whether a quote really backs a claim, which is why a perso
 import argparse
 import asyncio
 import csv
+import hashlib
 import json
+import os
+import platform
 import random
 import subprocess
 import sys
@@ -28,15 +31,24 @@ from pydantic_ai.messages import ModelMessage, ToolCallPart
 from pydantic_ai.usage import RunUsage
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from app.assistant.agent import AnswerFailed, answer
+from app.assistant import agent as app_agent
+from app.assistant.agent import SEARCH_K, AnswerFailed, answer
 from app.assistant.outputs import GroundedAnswer
 from app.config import settings
+from app.retrieval import bm25, fusion, retriever
 from evals.check_answers import (
     MARKER_AFTER_STOP,
     SENTENCE_END,
     uncited_number_sentences,
 )
-from evals.gold import GoldQuestion, answer_matches, load_gold, on_target, refused
+from evals.gold import (
+    GoldQuestion,
+    answer_matches,
+    load_gold,
+    on_target,
+    refused,
+    wilson,
+)
 
 RUNS_DIR = Path(__file__).parent / "runs"
 GRADING_SAMPLE = 50
@@ -47,6 +59,29 @@ def git_state() -> str:
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout
     dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
     return commit.strip() + ("+uncommitted" if dirty.strip() else "")
+
+
+def environment() -> dict:
+    """What a run's numbers depend on besides the code, recorded in every run file's meta."""
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout
+    instructions = Path(app_agent.__file__).parent / "instructions.md"
+    return {
+        "started": datetime.now(UTC).isoformat(timespec="seconds"),
+        "commit": commit.strip(),
+        "embedding_model": f"{settings.OPENAI_EMBEDDING_MODEL} ({settings.OPENAI_EMBEDDING_DIMENSIONS}d)",
+        "retrieval": {
+            "search_k": SEARCH_K,
+            "candidate_k": retriever.CANDIDATE_K,
+            "rrf_k": fusion.RRF_K,
+            "per_year": retriever.PER_YEAR,
+            "earlier_slots": retriever.EARLIER_SLOTS,
+            "bm25_k1_b": [bm25.K1, bm25.B],
+        },
+        "prompt_sha256": hashlib.sha256(instructions.read_bytes()).hexdigest()[:12],
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "cpus": os.cpu_count(),
+    }
 
 
 def sentence_with(answer_text: str, number: int) -> str:
@@ -129,6 +164,16 @@ def count(records: list[dict], passes) -> str:
     return f"{hits}/{len(records)}" + (f" ({hits / len(records):.0%})" if records else "")
 
 
+def questions_line(records: list[dict]) -> str:
+    """The headline metric: a question counts only if every run of it was correct."""
+    correct: dict[str, bool] = {}
+    for record in records:
+        correct[record["question_id"]] = correct.get(record["question_id"], True) and record["correct"]
+    hits, n = sum(correct.values()), len(correct)
+    low, high = wilson(hits, n)
+    return f"Questions right every run: {hits}/{n} ({hits / n:.1%}; 95% CI {low:.0%}–{high:.0%})"
+
+
 def summary(records: list[dict], grades: list[dict]) -> list[str]:
     answered = [r for r in records if r["status"] == "answered"]
     answerable = [r for r in records if r["kind"] != "refusal"]
@@ -141,6 +186,7 @@ def summary(records: list[dict], grades: list[dict]) -> list[str]:
         lines.append(f"Correct, {kind + ':':<13}{count([r for r in records if r['kind'] == kind], lambda r: r['correct'])}")
     lines += [
         f"Correct, all:          {count(records, lambda r: r['correct'])}",
+        questions_line(records),
         f"Wrongly refused:       {count(answerable, lambda r: r['refused'])}",
         # Worse than a refusal: shown as a full answer, but the expected figures or terms are missing.
         f"Confidently wrong:     {count(answered_answerable, lambda r: not r['refused'] and not r['correct'])}",
@@ -217,6 +263,7 @@ async def run_all(args: argparse.Namespace, questions: list[GoldQuestion]) -> Pa
         "model": settings.OPENAI_CHAT_MODEL,
         "code": git_state(),
         "unverified_questions": sum(not q.verified for q in questions),
+        **environment(),
     }
     engine = create_async_engine(settings.sqlalchemy_database_url)
     # Waits out per-minute rate limits; multi-company questions can hit them.

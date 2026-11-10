@@ -573,13 +573,14 @@ def test_correctly_cited_figure_for_the_wrong_question_is_a_known_limit():
     assert validate(draft, ledger, 1).citations
 
 
-def test_a_claimed_result_in_the_calculation_is_ignored_and_the_true_one_is_given():
-    claimed = f"{QUICK_RATIO} = 1.88x"
-    right, ledger = calculating("The quick ratio was 1.57x [1].", [claimed])
-    assert validate(right, ledger, 1).answer
-    wrong, ledger = calculating("The quick ratio was 1.88x [1].", [claimed])
-    message = problems(wrong, ledger)
-    assert "in no cited passage: 1.88x" in message and f"{QUICK_RATIO} = 1.56712" in message
+def test_a_wrong_claimed_result_is_rejected_with_the_true_one():
+    message = problems(*calculating("The quick ratio was 1.88x [1].", [f"{QUICK_RATIO} = 1.88x"]))
+    assert "gives 1.56712, but the answer says 1.88" in message
+
+
+def test_a_right_claimed_result_the_answer_states_passes():
+    draft, ledger = calculating("The quick ratio was 1.57x [1].", [f"{QUICK_RATIO} = 1.57x"])
+    assert validate(draft, ledger, 1).answer
 
 
 TURNOVER = "| Net revenues | 6,489 | 7,500 |\n| Property and equipment, net | 253 | 282 |"
@@ -591,6 +592,114 @@ def test_averaging_constants_and_intermediate_steps_pass():
     assert validate(draft, ledger, 1).answer == answer
 
 
+# FinanceBench, gpt-5.4 (entry 26): right calculations, wrong figure copied into the answer.
+AMAZON = "| Inventories | 11,461 | 16,047 |\n| Accounts payable | $ 25,309 | $ 34,616 |\n| Cost of sales | $ 111,934 |"
+AMAZON_DPO = "365 * ((25309 + 34616) / 2) / (111934 + (16047 - 11461))"
+CORNING = "| Net sales | $ 14,082 | $ 11,303 | $ 11,503 |\n| Operating income | 2,112 | 509 | 1,306 |"
+CORNING_MARGIN = "((1306 / 11503 * 100) + (509 / 11303 * 100) + (2112 / 14082 * 100)) / 3"
+CORNING_YEARS = ["1306 / 11503 * 100", "509 / 11303 * 100", "2112 / 14082 * 100", CORNING_MARGIN]
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculations", "content", "true"),
+    [
+        ("Amazon's FY2017 DPO was 95.36 days [1].", [AMAZON_DPO], AMAZON, "93.8578"),
+        ("Margins were 11.4%, 4.5% and 15.0%, a 3-year average of 10.6% [1].", CORNING_YEARS, CORNING, "10.2849"),
+    ],
+)
+def test_a_figure_that_misstates_its_calculation_is_rejected_with_the_true_result(answer, calculations, content, true):
+    draft, ledger = calculating(answer, calculations, content)
+    message = problems(draft, ledger)
+    assert f"gives {true}, but the answer says" in message
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculations", "content"),
+    [
+        ("Amazon's FY2017 DPO was 93.86 days [1].", [AMAZON_DPO], AMAZON),
+        ("Amazon's FY2017 DPO was about 94 days [1].", [AMAZON_DPO], AMAZON),
+        ("Margins were 11.4%, 4.5% and 15.0%, a 3-year average of 10.3% [1].", CORNING_YEARS, CORNING),
+        ("Quick assets were $9.98 billion [1].", [QUICK_ASSETS], BALANCE),
+    ],
+)
+def test_figures_that_round_to_their_calculation_pass(answer, calculations, content):
+    draft, ledger = calculating(answer, calculations, content)
+    assert validate(draft, ledger, 1).answer == answer
+
+
+# FinanceBench, gpt-5.4 (entry 28): the working gave the gold answer, the answer text didn't.
+CORNING_AP = "| Accounts payable | 1,174 | 1,587 |\n| Inventories | 2,438 | 2,320 |\n| Cost of sales | 7,772 |"
+CORNING_DPO = "365 * ((1174 + 1587) / 2) / (7772 + (2438 - 2320))"
+ACTIVISION = "| Capital expenditures | 116 | 131 | 155 |\n| Net revenues | 6,489 | 7,500 | 7,017 |"
+ACTIVISION_AVERAGE = "((116 / 6489) + (131 / 7500) + (155 / 7017)) / 3 * 100"
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculation", "content", "expected"),
+    [
+        ("Corning's FY2020 DPO was 44.43 days [1].", f"{CORNING_DPO} = 44.43", CORNING_AP, "gives 63.8634, but the answer says 44.43"),
+        ("Corning's FY2020 DPO was 44.43 days [1].", f"{CORNING_DPO} = 63.86", CORNING_AP, "= 63.86 isn't a figure your answer states"),
+        (
+            "The 3-year average was 1.8%, with FY2019 at 1.8% [1].",
+            f"{ACTIVISION_AVERAGE} = 1.9%",
+            ACTIVISION,
+            "= 1.9% isn't a figure your answer states",
+        ),
+    ],
+)
+def test_a_claimed_result_ties_the_answer_to_its_calculation(answer, calculation, content, expected):
+    assert expected in problems(*calculating(answer, [calculation], content))
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculation", "content"),
+    [
+        ("Corning's FY2020 DPO was 63.86 days [1].", f"{CORNING_DPO} = 63.86", CORNING_AP),
+        ("The 3-year average was 1.9% [1].", f"{ACTIVISION_AVERAGE} = 1.9%", ACTIVISION),
+        ("Quick assets were $9.98 billion [1].", f"{QUICK_ASSETS} = $9.98 billion", BALANCE),
+        ("The quick ratio was 156.7% of current liabilities [1].", f"{QUICK_RATIO} = 156.7%", BALANCE),
+        # Replay (entry 28): the claim's extra digits don't matter when the answer's figure is right.
+        ("The quick ratio was 156.7% of current liabilities [1].", f"{QUICK_RATIO} = 1.5673x", BALANCE),
+        ("Quick assets were $9,981 million [1].", f"{QUICK_ASSETS} = 9,981,000,000", BALANCE),
+    ],
+)
+def test_claimed_results_in_other_forms_pass(answer, calculation, content):
+    draft, ledger = calculating(answer, [calculation], content)
+    assert validate(draft, ledger, 1).answer == answer
+
+
+CAPEX = "| Capital expenditures | 116 | 131 |\n| Net revenues | 6,489 | 7,500 |"
+
+
+@pytest.mark.parametrize(
+    ("answer", "calculations", "content"),
+    [
+        # Replay false alarms (entry 27): "FY22" isn't 22; 1.7% is the other step, 131 / 7,500;
+        # $5.253 billion restates a quoted 5,253 million.
+        ("Revenue grew 21.4% from FY21 to FY22 [1].", ["(6805 - 5607) / 5607"], "| Client | 6,805 | 5,607 |"),
+        ("Capex was 1.8% of revenue, against 1.7% a year earlier [1].", ["116 / 6489", "131 / 7500"], CAPEX),
+        ("Margin was 5.3%, after $5.253 billion of charges [1].", ["100 - 94.7"], "| Cost of sales % | 94.7 % |\n| Charges | 5,253 |"),
+    ],
+)
+def test_other_steps_quotes_and_labels_near_a_result_are_not_misstated(answer, calculations, content):
+    draft, ledger = calculating(answer, calculations, content)
+    assert "but the answer says" not in str(validate_or_problems(draft, ledger))
+
+
+def validate_or_problems(draft: DraftAnswer, ledger: dict) -> object:
+    try:
+        return validate(draft, ledger, 1)
+    except GroundingError as error:
+        return error
+
+
+def test_a_year_near_a_result_is_not_a_misstated_figure():
+    content = "| Revenue | 4,049 | 2,000 |"
+    draft, ledger = calculating("In 2023 the two-year average was $2,024.5 million [1].", ["(4,049 + 2,000) / 2.99"], content)
+    assert "but the answer says 2023" not in str(pytest.raises(GroundingError, validate, draft, ledger, 1).value)
+
+
 def test_a_constant_outside_the_free_set_is_still_a_stray_input():
     draft, ledger = calculating("Turnover was 1.88x [1].", ["6,489 / ((253 + 282) / 13)"], TURNOVER)
     assert "uses 13, which no quote you cite states" in problems(draft, ledger)
+

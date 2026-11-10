@@ -44,3 +44,7 @@ Thumbs.db
 # Logs
 *.log
 logs/
+
+# Query-embedding cache for evals/bench_retrieval.py
+/backend/evals/runs/embeddings.pkl
+/backend/.coverage
