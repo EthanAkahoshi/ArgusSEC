@@ -39,6 +39,10 @@ What each retrieval component contributes, measured two ways: an offline replay 
   - Hybrid `ts_rank_cd`, second run: `aapl-buyback-2024`, `cmp-googl-cloud`. Current hybrid BM25 A: none.
 - **Reading the dev rows:** both single-retriever runs land at 53/56. That is 3 questions and 4–6 runs below the current system, just outside the ±3-run noise floor. The replay gap is larger and holds on fixed queries: hybrid finds 51 more passages than keyword only and 81 more than vector only. Keyword-only latency matches hybrid, because hybrid already runs the embedding concurrently with keyword search.
 
+- **Re-executed on current code** (`retrieval-20261109-185245`, `evals.bench_retrieval`):
+  - The same 849 pairs give hybrid production 842/849 and vector only 761/849, identical to the table above. BM25 only gives 789/849, against 791 above.
+  - The run adds Recall@1–20, nDCG, Precision, Hit rate and latency percentiles. The full table is in `RESUME_METRICS.md`.
+
 ## 2. Every measured change
 
 Numbered as in `docs/improvements.md`. **Split** says where the number comes from: *dev* questions were looked at while fixing, so dev numbers are tuned on; *held-out* questions were run once on a frozen version. **Status**: kept, rejected, or analysis only.

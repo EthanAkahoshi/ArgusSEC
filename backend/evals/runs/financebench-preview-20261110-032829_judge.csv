@@ -1,0 +1,5 @@
+id,official,adjudicated,reason
+financebench_id_00438,correct,correct,"The question asks only for the verdict, and the answer clearly says No, which matches the gold; its supporting figures do not contradict that verdict."
+financebench_id_00591,correct,correct,"Correct: the question asks only for the verdict, and the answer clearly says Adobe’s free cash flow conversion improved by FY2022, which matches the gold."
+financebench_id_00678,correct,correct,"The question asks only for the verdict, and the answer clearly says yes, matching the gold; its supporting figures for 2021 and 2022 also align with the gold and do not contradict that verdict."
+financebench_id_04784,correct,correct,"The answer gives a FY2018 to FY2019 change of 0.2%, which matches the gold at one decimal place."

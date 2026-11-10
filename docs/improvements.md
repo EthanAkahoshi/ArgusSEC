@@ -530,6 +530,318 @@ Rules for this file:
 - **What it got wrong:** every ratio built from filing figures. It invented the inputs with confidence: Activision PP&E "$653M" (gold answer 24.26 vs its 9.56), Adobe operating income "$1,429M" (65.4% vs its 31.3%), MGM Adjusted EBIT "$2.36B".
 - **Caveats:** one run each, 28 questions, Claude-graded. Grading was lenient to the baseline: yes/no answers counted as right without the figure, and right answers counted even when their supporting figures were invented.
 
+### 22. Metrics audit, reproducible retrieval benchmark and run metadata *(measured; no app code change)*
+
+- **Accomplished:** every headline number now re-derives from its run file. The 849-pair retrieval ablation was **re-executed on current code with identical hybrid and vector-only counts** (842/849, 761/849), and coverage was measured for the first time (**93% line coverage, 279 tests**).
+- **Measured by:**
+  - `evals.bench_retrieval`, run `retrieval-20261109-185245`: Recall@1/3/5/8/10/20, Hit rate, Precision, nDCG, MRR@8 and p50/p95/p99 latency for vector, BM25, hybrid RRF and the production path, on two fixed query sets.
+  - `eval_answers --summarize` on the five headline runs.
+  - `coverage` over the pytest suite.
+- **By doing:**
+  - Added the benchmark with a unit test.
+  - Added a `questions right every run` line with a 95% Wilson interval to `--summarize`. It reproduced 49/54 and 40/45, which had been computed by hand.
+  - Added commit SHA, embedding model, retrieval settings, prompt hash and machine to every run file's meta.
+  - Wrote `docs/metrics-audit.md`, `backend/evals/README.md` and `RESUME_METRICS.md`.
+- **New findings:**
+  - Hybrid Recall@1 is 60.8% against 52.6% for vector-only.
+  - On the 55 dev question-text queries, BM25-only reaches R@8 0.964 against hybrid's 0.909. That's 3 pairs, inside the intervals. Hybrid still leads at R@1 and MRR.
+  - Production passages average 3,529 `o200k_base` tokens per search. Entry 5's ~3,800 had no run file.
+- **Discrepancies found:**
+  - BM25-only now finds 789/849 against the ablation's 791 (run at `75272e0`); the cause is unknown.
+  - Entry 21's "12/28 invented figures": only 8 grading notes say "invents".
+- **Caveat:** latency was measured with two Docling conversions running on the same machine. Production end-to-end p50 878 ms / p95 1,243 ms, including the query embedding, isn't quotable until re-run idle.
+
+### 23. FinanceBench, the remaining 122 questions over all 84 documents *(measured once)*
+
+- **Setting:** every FinanceBench open-source question except the 28 already answered (`--exclude` on the two gpt-5.4 runs), with all 84 converted documents in one in-memory store. That's 12,013 pages and 32,667 chunks, against 4 or 15 documents before. Model gpt-5.4-mini (the app's), one run, code `378ffa2` + uncommitted. Run `financebench-preview-20261109-225043`.
+- **Result:** **89/122 correct (73.0%, 95% CI 64–80%)** against the official key, graded by Claude in `_grading.csv`. Not adjudicated: no gold answer was checked against the PDFs.
+- **Combined with the earlier mini runs** on the other 28 (`053410` 9/14, `064108` 10/14): **108/150 (72.0%, CI 64–79%)** over the full open-source set. These are mixed builds and store sizes, so it's a coverage figure, not one controlled run.
+
+  | | Value |
+  |---|---|
+  | Completed without a failure | 112/122. 8 grounding retry limit, 2 request limit |
+  | Evidence page retrieved / cited | 95/122 / 68/122 |
+  | Latency p50 / p95 | 4.6s / 13.1s |
+  | Tokens per answer | 32,894 in, 504 out (about 3× the 15-document batch: more documents listed, and wider searches) |
+
+- **The 33 misses:**
+  - 10 ended in a limit, with no answer.
+  - 5 had the right figures but a contradicting conclusion: #29, #87 and #118 opened "Yes" to "did debt increase" and then said it fell; #120 got the direction wrong; #93 named the wrong cash-flow category.
+  - 7 are wrong computed figures (DPO ×2, CAGR, Ulta repurchase share, Walmart DPO arithmetic, Corning margin, Nike COGS).
+  - 3 used the wrong document or period: a Pfizer 2023 10-Q for a 2021 question, a Q2 2023 guidance raise for a Q4 2022 question, and a fiscal year mislabelled.
+  - The rest are missed facts (Ulta CEO, vote results, Adjusted EBITDA, restructuring $411M) or hedges.
+- **Validator gaps seen again:** a correct conclusion next to its own contradicting figures still passes. The grounding retry limit also cost 8 answers, including simple balance-sheet lookups (MGM AP, Netflix current liabilities).
+- **Caveats:** Claude-graded, one run, and the questions differ from the closed-book baseline. Compare against bare gpt-5.4 only on the 28 in entry 21.
+
+### 24. gpt-5.4 vs gpt-5.4-mini vs closed-book on the 122 questions *(measured once each)*
+
+- **Runs:** same 122 questions, same 84-document store, same code (`378ffa2` + uncommitted).
+  - System, gpt-5.4: `financebench-preview-20261109-230747`.
+  - System, gpt-5.4-mini: `-225043` (entry 23).
+  - Bare gpt-5.4, question only: `financebench-closedbook-20261109-230730`.
+  - All Claude-graded in `_grading.csv`. Compared with the new `evals.compare_runs`, which pairs questions and re-reads the sheets.
+
+  | | mini + system | gpt-5.4 + system | bare gpt-5.4 |
+  |---|---|---|---|
+  | Correct | 89/122 (73.0%, CI 64–80%) | **103/122 (84.4%, CI 77–90%)** | 51/122 (41.8%, CI 33–51%) |
+  | Completed | 112 | 121 | 122 |
+  | Latency p50 / p95 | 4.6s / 13.1s | 8.2s / 23.8s | 3.6s / 13.4s |
+  | Input tokens, median / mean | 20,624 / 32,894 | 12,622 / 17,135 | 36 / 42 |
+  | Output tokens, mean | 505 | 542 | 194 |
+  | Total input tokens | 4,013,084 | 2,090,459 (−48%) | 5,131 |
+  | Input tokens per correct answer | 45,091 | 20,296 (−55%) | — |
+  | Searches per answer, mean / max | 2.25 / 10 | 1.68 / 6 | — |
+  | Rejected drafts (validator retries, from the logs) | 78 | 29 | — |
+
+- **gpt-5.4 over mini:** +18 questions gained and 4 lost, net +14 (+11.4 points). The gains are mostly contradicting conclusions, wrong-period answers, arithmetic slips, and lookups mini lost to limits.
+- **Why gpt-5.4 used half the tokens:** fewer rejected drafts and fewer searches. Mini had 16 answers over 60k input tokens, totalling 1,686,877, which is 42% of its run. gpt-5.4 had 2 (129,558). Every retry resends the whole conversation, so the retry count drives the token count.
+- **Cost of the switch:** p50 latency 1.8× and p95 1.8×. Dollars weren't computed because per-token prices aren't in the repo.
+- **System vs bare model, both gpt-5.4:** 103 vs 51, **+52 questions (+42.6 points)**. The bare model gained 10 questions mini's system missed, mostly yes/no questions and DPO answers from memory, and lost 48.
+- **Caveats:** one run each; Claude-graded and not adjudicated. The ±2-question noise seen earlier is far below the gaps here.
+
+### 25. Two confirmed FinanceBench gold errors now counted as correct *(re-scoring, no new runs)*
+
+- **Pfizer `00283` (remaining Upjohn separation cost):** FinanceBench's own evidence (10-Q p.40) reads "approximately $700 million … of which approximately 90% has been incurred". So about $70M remains. The gold's 77.78 = 700 / 9 treats $700M as the 90% already spent, which is a misreading. Only gpt-5.4's `064815` answer gave the remaining ~$70M; every other run gave the $700M total and stays wrong.
+- **Pfizer `02419` (spin-off):** confirmed earlier (entry 16). The 10-Q says the Upjohn spin-off completed in November 2020, so "no" is right. Credited in every run that answered no, including the closed-book baseline.
+- **Scoring:** the `adjudicated` column overrides `correct` (the official key) only for these confirmed errors, and is the headline. `evals.compare_runs` prints both.
+- **Full 150 questions, gold errors fixed:**
+  - gpt-5.4 + system: **124/150 (82.7%, CI 76–88%)**
+  - gpt-5.4-mini + system: 109/150 (72.7%)
+  - Bare gpt-5.4: 62/150 (41.3%)
+  - Official key: 122, 108 and 61.
+
+### 26. Review of six gpt-5.4 misses: one regraded, two validator gaps found *(no new runs)*
+
+- **Regraded right:** Boeing `00678` in `-230747`. It states the gold's 4.8% → 5.3% and calls FY2022 "a modest improvement". The caveat that gross margin is of limited use is the branch the question offers. gpt-5.4 on the 122 is now **104/122 (85.2%)**, and on all 150 **125/150 (83.3%, CI 77–88%)**.
+- **Kept wrong:**
+  - Mini's Boeing answer: no figures, and it says the improvement "is not the same as a clear gross-margin profile".
+  - Verizon `02024`: gave $862M (health care) from a quoted row that also holds the $1,097M pension figure.
+  - Verizon `00216`: right 0.54x, but never says whether liquidity is healthy, and its funding-sources point leans "healthy" against the gold's "no".
+  - JPMorgan `02119`: lists both $82.31 book and $66.56 tangible book per share without choosing.
+- **Validator gap 1, unchecked plain figures:**
+  - Amazon DPO "95.36 days": its own calculation, `365 * ((25309 + 34616) / 2) / (111934 + (16047 - 11461))`, evaluates to 93.858, the gold 93.86.
+  - Walmart DPO "43.77 days": its calculation gives 42.694, the gold 42.69.
+  - The validator works out every result, but only checks figures that look like money, percents, "x" ratios or table numbers. "95.36 days" matches none of them, so a wrong figure next to a correct calculation passes.
+- **Validator gap 2, loose percent check:**
+  - Corning "10.6%": its calculation gives 10.285 (gold 10.3%).
+  - 10.6% passed as a *difference of two percents in the answer*, 15.0% − 4.5% = 10.5, within rounding (`is_sum_or_difference` over `percents`).
+- **Fix to try:** when an answer lists calculations, any figure in the answer near a calculation's result (same order of magnitude) must equal it at the stated precision. The rejection should name the true result, as the ratio check already does. All three cases above would have been caught.
+
+### 27. Validator: a figure must match the calculation it came from *(built; offline replay passed; no paid run yet)*
+
+- **Problem:** the model writes `calculations` and the answer in one pass, so it never sees the result code works out. In three gpt-5.4 FinanceBench misses (entry 26) the calculation was right and the written figure was not: Amazon days payable 95.36 for 93.858, Walmart 43.77 for 42.694, and Corning 10.6% for 10.285. The figure passed because other checks never compare a written figure with its own calculation.
+- **By doing:** `validator.misstated_results`. A figure within 5% of a calculation's result that doesn't round to it, and that no other step or cited quote states, is rejected. The rejection gives the true value ("… gives 93.8578, but the answer says 95.36"). 10 new tests, 289 total.
+- **Free replay over all stored answers** (2,936 answered, 143 with calculations):
+  - **First version:** 14 flagged, 8 of them false alarms with three causes, each now fixed and covered by a test:
+    - the "22" of "FY22";
+    - another step written as a percent (1.7% for 131 / 7,500);
+    - a quoted figure restated in billions ($5.253 billion for 5,253).
+  - **Final:** **5 flagged, all real mis-copies, all already graded wrong. 0 correct answers flagged.**
+- **The 5:** gpt-5.4 Amazon, Walmart and Corning; mini Walmart (42.89 for 42.694) and mini Corning days payable (76.17 for 76.03). In 4 of the 5 the calculation's own result is the gold answer, so a retry that states it would be right. Mini's Corning inputs give 76.03 against the gold 63.86, so that one stays wrong.
+- **Known gap:** mini's Nike answer gave 56.2% (FY2018's own ratio) as the 3-year average (55.64). It's no longer flagged, because 56.2 equals another step. That's the price of not flagging per-year figures.
+- **Not yet measured:** whether retries actually fix these, and whether the dev set regresses. Next: one dev run (56 × 3), then FinanceBench, which counts as tuned on now (the fix came from its misses).
+
+### 28. Calculations name their figure; a third gold error; "Answering what was asked" rules *(built; replay passed; targeted rerun in progress)*
+
+- **Findings that changed the plan (six gpt-5.4 misses re-read):**
+  - Corning DPO: its working evaluates to **63.86, exactly the gold**, but it wrote 44.43.
+  - Activision: its working gives 1.91 (gold 1.9), but it wrote 1.8, the FY2019 ratio.
+  - Adobe: its bullets give 1.43x → 1.56x, the gold, then the first sentence says "not improving".
+  - That leaves only AES (year-end vs average inventory), 3M (quick-ratio definition; FinanceBench's own Verizon gold uses the model's definition) and CVS (a judgment call) as real definition or judgment disagreements. None are tuned for.
+- **Third confirmed gold error, PepsiCo `01328`:** the income statement (p.62) has no restructuring line. The $411M is only in Note 3 (p.77), so the question's "state 0" branch applies. Answers of 0 are adjudicated right in `-225043`, `-230747` and `-230730` (closed-book too). Per the user's note, the sentence "Don't use a fallback like 0 for a figure you found and quoted" was deleted from the new branches rule, because it would have pushed toward the wrong $411M.
+- **Instructions** (user's change, verified: one section added before Style, the FinanceBench prompt asserts pass): "Answering what was asked" covers the verdict or single figure first, choosing one candidate, synonyms in passages, every row a term covers, one branch only, and that a liquidity verdict isn't advice. The `calculations` line now asks for `expression = figure as the answer states it`.
+- **Validator, `claim_problems`:** a claimed figure must appear in the answer, and the answer's figure, at its written precision, must round to the evaluated result. The answer's precision decides, so "= 0.3971x" with an answer of 39.7% passes. It catches Corning DPO (unstated claim 63.86, or "gives 63.8634, but the answer says 44.43") and Activision, which the 5% check (entry 27) misses. 299 tests.
+- **Replay** (2,936 answers, 143 with calculations, 50 calculations already written with "="):
+  - First version: 18 flagged. Too strict on the claim's own extra decimals (0.3971x vs 0.39728), and blind to ratio↔percent and amounts in words. Redesigned so the answer's figure decides.
+  - **Final: 10 flagged, 9 on answers already graded wrong** (6 wrong figures, including mini's Nike 56.2% that entry 27 missed, plus 3 unstated claims). **1 on an answer graded right:** mini AMD `00917` computes margins in `calculations` but never states them, so it would be sent back once to state them or drop them. A retry, not a failure.
+- **Measurement order:** the validator and the prompt change sit in one working tree, so any run measures both together. A regression won't show which one caused it.
+- **Targeted rerun** (`financebench-preview-20261110-003557`, gpt-5.4, 84-document store, only gpt-5.4's 24 current misses, via the new `--ids`): **15/24 now right.** Tuned on, and it can't show regressions on the 126 that were right.
+  - **Arithmetic, all 5 fixed:** Amazon, Walmart and Corning DPO, Corning margin, Activision. The new checks fired 9 times with the true value (Amazon 94.15 → 93.86, Corning 63.91 → 63.86, Walmart 44.75 → 42.69, Corning margin 12.3 → 10.3), and every retry corrected.
+  - **Prompt rules, matching their own examples:** Ulta (wage deleverage → "Increase"), Verizon retirees (both rows), Verizon liquidity ("No", 0.54x), JPMorgan segment, Adobe FCF ("Yes", 1.43x → 1.56x), CVS ("Yes").
+  - **Probably run-to-run variation, no targeted change:** Amcor EBITDA found, Boeing BCA/BDS/BGS, Pfizer regions.
+  - **Still wrong (9):**
+    - Committed to the wrong side: 3M quick ratio and Adobe operating margin now open "Yes"; JPMorgan picks $82.31 book over $66.56 tangible book; AES takes the "not meaningful" branch.
+    - 3M capital intensity, Best Buy (ambiguous), Pfizer acquisitions, MGM.
+    - **Lockheed: a validator gap.** A CAGR needs a square root, and the checker forbids powers, so every retry failed.
+  - **Cost on the same 24, before → after:** completed 22 → 23; evidence cited 13 → 15; p50 9.8s → 11.9s; median input tokens 15,929 → 29,800 (+87%); output 743 → 1,168. These are the hardest questions and each fix costs a retry, so it isn't representative of a full run.
+- **Not a valid full-set score:** 126 + 15 = 141/150 assumes the 126 stay right under the new prompt and validator. That needs a full rerun, and dev 56 × 3.
+
+### 29. gpt-5.4 judge, and the full 150 rerun after entries 27–28 *(measured once; tuned on FinanceBench)*
+
+- **Judge** (`evals/financebench_judge.py`, gpt-5.4): grades against the gold and its justification, and grades again against a corrected gold for the 3 confirmed errors.
+  - **Before calibration:** 85–88% agreement with Claude's existing grades on 422 answers, almost always stricter: ratio vs percent, units, demanding detail the question didn't ask for.
+  - **After one calibration pass** (compare at the gold's precision, convert units first, grade only what's asked, the verdict decides yes/no questions): **384/422 (91.0%)**. Stopped there to avoid fitting the judge to one grader.
+  - The judge is stricter than Claude's grades: the old gpt-5.4 runs score 114/150 under the judge vs 126/150 under Claude.
+- **Changes tested together:**
+  - claim and near-miss checks (27–28);
+  - roots and powers;
+  - thousands units;
+  - "Answering what was asked" plus the derived-metric rule;
+  - the change-question fix below.
+- **Dev regression run** (`dev-20261110-012744`, mini, before the change-question fix): **52/56** questions on all 3 runs (gate ≥54) against 55/56 in `dev-20261109-053549`; 164/168 runs; 1 limit failure; median tokens +14%.
+  - Two compare misses gave only the change: "the one figure asked for" overrode the older rule to give each period's figure.
+  - Fixed with one sentence in that bullet. The dev rerun was cut short by exhausted OpenAI credits (`dev-20261110-013913`, incomplete, don't quote) and hasn't been repeated.
+- **FinanceBench full rerun** (`financebench-preview-20261110-021452`, gpt-5.4, 84-document store, current prompt). Judge on both sides:
+  - **Score: 114/150 (76.0%) → 118/150 (78.7%, CI 71–84%)**; official key 111 → 116; 150/150 completed (was 148).
+  - **Gained 13:** the arithmetic fixes (Activision, Amazon/Corning/Walmart DPO, Lockheed CAGR, Corning tax), verdicts (Verizon ×2, JPMorgan segment, Amcor quick ratio), and 3 retrieval swings.
+  - **Lost 9:** mostly run-to-run variation (JPMorgan lowest segment, Netflix D&A, Coca-Cola ROA, Pfizer remaining cost, Foot Locker votes), 1 verdict contradicting its own figures (Walmart "down" for a rise), 2 judge calls (Ulta 36.46% vs 36%, Amcor detail not asked).
+  - **Cost:** mean input tokens 16,383 → 20,225 (+23%); latency p50 7.5s → 5.9s (no concurrent run this time); evidence cited 114 → 108.
+- **Verdict:** the calculation fixes work. The net +4 is inside run-to-run variation (13 gained and 9 lost in one run), so it needs 3 runs per question to confirm. The incomplete run `financebench-preview-20261110-012800` (credits ran out at question 101) shouldn't be quoted.
+- **Next:** a check that a stated direction ("up"/"down", "improved") agrees with the answer's own two-period figures; a dev rerun to clear the gate; a fresh held-out set for an untuned number.
+
+### 30. Four-agent review: why FinanceBench is at ~79% and what 91% would take *(analysis, no code change)*
+
+- **By doing:** four read-only agents (error analysis, retrieval, agent and validator, evaluation method) worked from the stored run files, logs and code. No OpenAI calls were made. Their scripts are in the session scratchpad `team/`.
+- **Not comparable to the 91%.** The 10-K held-out figure differs in five ways:
+  - model: mini vs gpt-5.4;
+  - scorer: figure-presence, no verdict check, vs a strict judge;
+  - trials: 3 (94–96% per run) vs 1;
+  - questions: own set with refusals vs a third party's, with judgment questions and 38 questions on 10-Q, 8-K and earnings documents;
+  - store: 25 10-Ks vs 84 PDFs.
+  The presence scorer applied to FinanceBench is more generous: 48/50 vs the judge's 44/50 on metrics-generated questions, crediting wrong verdicts.
+- **The 32 misses in `-021452`, by cause:**
+  - judge errors 5–7 (padded-zero golds, "verdict decides" broken, 36.46 vs 36);
+  - gold or definition disputes 9–13;
+  - verdict contradicting the answer's own figures 4–5;
+  - wrong candidate 3–5;
+  - wrong document or period 4–5;
+  - partial or hedge 2–3.
+  About 14 are clear system errors.
+- **Noise:** 22/150 questions flipped between the two full runs. The average level is about 116, so +4 net is not significant (McNemar p=0.52). Detecting +4 points needs about 3 trials a side.
+- **Retrieval:** the evidence page was retrieved in 23 of the 32 misses, and 18 correct answers lacked it. About 5 misses are retrieval-fixable:
+  - document fan-out for the wrong-document cases (gold-document filter puts the evidence at rank 0–7);
+  - harness keyword parity with production (strip years under a document filter, stem): keyword evidence@8 rises from 107 to 112–118, fixing Corning `02981` and Pfizer `02416`.
+  Unit lines split from tables (75 stub chunks) caused 0 misses.
+- **Validator and prompt** (57 rejections on 41 questions):
+  - **Real catches:** 14 wrong first drafts, all ending correct.
+  - **False alarms:** 35% of rejections: chained steps rejected as unquoted inputs, `/1000` not a free constant, question numbers and 1.0x benchmarks flagged, and a scale-window bug in `claim_problems`.
+  - **Tokens:** retries account for 96% of the +23%; unrejected answers cost +1.4%.
+  - **Prompt conflicts:** "one figure / one candidate" vs "every row / each period" (Verizon `02024` regressed); "up or down first" when a number is asked (Walmart `04784`); "fix only that citation" vs messages that ask for a search (J&J `00651` flipped); raw float precision in `= figure`.
+  - **Direction check prototype:** over 3,708 stored answers it flags 12, none graded correct; in `-021452` it flags exactly 00438, 00591, 00678 and 04784.
+- **Realistic target:** about 125–132/150 (83–88%) under a fixed judge, applied to both sides. 91% (137) is a best-case, tuned single run. A defensible 91% needs a fresh held-out set: FinanceBench uses 168 of the 12,013 pages.
+- **Plan, in order:**
+  1. fix the judge and re-grade all runs;
+  2. direction check;
+  3. remove validator false alarms;
+  4. prompt precedence;
+  5. retrieval fan-out and keyword parity;
+  6. dev gate, then FinanceBench × 3 with McNemar;
+  7. fresh held-out set.
+
+### 31. Judge fixes, a direction check, and fewer validator false alarms *(steps 1–3 of entry 30)*
+
+- **Judge** (`evals/financebench_judge.py`). Accomplished a judge closer to hand grading: agreement with Claude's grades went from 384/422 (91.0%) to **391/422 (92.7%)**, measured by re-grading all six hand-graded runs. Did it by:
+  - unpadding golds in code ("$0.40" → "$0.4"; 18 golds change, 3 of them meaningfully);
+  - telling the judge when a question asks only for a yes/no verdict (31 questions; "any …?" questions excluded because their golds name the items);
+  - showing the code-computed working, but only for calculations whose result the answer states rounded. A first version showed all of it, and the judge credited mis-copied figures like "95.36 days" against a gold of 93.86 because the working gave 93.86. That version was discarded;
+  - re-asking when the reason is garbled (leaked tool tokens), up to 3 times.
+- **Re-graded scores** (`_judge.csv`, `adjudicated` column, 1 trial each):
+  - before entries 27–28 (`-064815`/`-065025`/`-230747`): 114 → **120/150 (80.0%)**, CI 73–86%;
+  - after (`-021452`): 118 → **124/150 (82.7%)**, CI 76–88%;
+  - net still +4 (12 gained, 8 lost), McNemar p=0.50, not significant. Tuned on.
+  - Old judge CSVs are kept in the session scratchpad as `judge_v1/`.
+- **Self-consistency:** the judge run twice on `-021452` agrees on **149/150** (124 vs 123; Best Buy `00460` flips).
+- **Known judge errors left in:** Netflix `03282` ("$5,466,312 thousand" converted to "$5,466,312 million", wrong both times) and Walmart `04784` (credited despite "Down 0.2 points" over a rise). They cancel on `-021452`.
+- **Direction check** (`app/grounding/direction.py`, called from `validate` with the question). The prototype was ported, with one fix: "didn't decline" now reads as negated.
+  - Over 3,708 stored answers it flags 12: 8 graded incorrect, 3 ungraded (incomplete `-012800`), and `04784`, which only the new judge calls correct (see above).
+  - Nothing that Claude graded correct is flagged.
+- **Validator false alarms** (`app/grounding/validator.py`). Accomplished 17 of 57 rejected drafts in `-021452` passing without a retry, measured by replaying the logged rejections offline (16 by script, plus Netflix checked by hand against its stored chunk). Did it by:
+  - accepting a calculation input that equals an earlier step at its written precision (28 of 39 "uses X" problems go);
+  - adding 1,000 and 1,000,000 to the free constants;
+  - letting a claimed step that another calculation uses go unstated in the answer, though it is still checked against its result;
+  - capping a scaled claim's window at 5% (an "= 0.3%" claim had matched 34.8%);
+  - letting the question's own numbers and a 1.0x benchmark go unsourced;
+  - giving table-style figures the "in thousands" scale ("$5,466 million" for a quoted 5,466,312 thousand).
+- **Replay limits and token estimate:**
+  - The log keeps only 500 answer characters and no quotes, so problems it can't recheck were counted as staying.
+  - Estimated input-token saving is about 4% (117k of 3.03M), against the ~10% target.
+  - The remaining rejections are mostly real catches: 24.20 vs 24.26, 52.63 vs 52.60, 5.07 vs 5.05, 3.45 vs 3.456.
+- **Not yet measured end to end:** no paid agent run uses the new validator yet; the dev gate is still pending. 349 tests pass.
+
+### 32. Three gold corrections, prompt precedence, and harness retrieval parity *(steps 4–5 of entry 30)*
+
+- **Gold corrections:** three golds that the filing text contradicts were added to `GOLD_CORRECTIONS`, each with its quote in a code comment:
+  - Boeing `00585`: the table says (0.6)% and 14.8%, and the gold flips both signs;
+  - J&J `00651`: the "Adjusted EPS (Diluted)" guidance, the question's term, is +4.0% against 3.6%. The gold used the separate operational line;
+  - JPM `00299`: the filing names four business segments, and Corporate is a separate segment.
+  The other 23 misses were checked against FinanceBench's evidence: 13 are real system misses, 8 are definition disputes (left alone), and 2 are judge errors (Netflix `03282`, Amcor `01079`).
+- **Re-graded, corrected key** (`_judge.csv`, `adjudicated`):
+  - before entries 27–28: **122/150 (81.3%)**;
+  - `-021452`: **126/150 (84.0%)**, official key 122.
+  - The net is +4 again. These are the old answers: none of entries 31–32's code has run end to end.
+- **Direction-check spot check** (`financebench-preview-20261110-032829`, 4 questions, 1 trial):
+  - all 4 now right (0/4 in `-021452`); the check fired on 00438 and 00678 and each flipped in one retry;
+  - 00591 and 04784 were right for other reasons;
+  - +22% input tokens on these 4.
+  A spot check, not a score.
+- **Prompt** (`instructions.md`): four conflicting rules rewritten:
+  - a verdict only when one is asked, and a direction word only when it agrees with the figure's sign;
+  - an explicit order: each row or period, then the change, then the direction, then the verdict;
+  - "each row" comes before "choose one candidate";
+  - "fix each problem the rejection names" replaces "fix only that citation";
+  - claimed results are rounded, never raw floats.
+  Not yet measured: needs the dev gate.
+- **Harness retrieval parity** (`evals/financebench.py`): keyword search stems with Snowball English, as Postgres's `english` config does, and drops years under a `document` filter, as production does under `fiscal_years`. Measured by replaying the logged searches of the last full runs:
+  - keyword-only evidence@8: 107 → **112**/150 (`-021452`) and 110 → 114 (earlier runs);
+  - hybrid, what the agent sees: 123 → **125** and 130 → 130;
+  - Corning `02981` gains evidence on both query sets;
+  - four questions lose it on one set each.
+  New dev dependency `snowballstemmer` 3.1.1:
+  - the Porter2 algorithm, which isn't 30 lines;
+  - used on every harness keyword search;
+  - pure Python, no transitive dependencies.
+- **Fan-out prompt** (harness only): search each of a company's documents whose type and period could hold the answer, and search with no `document` when no company is named (Pfizer `00283`, Foot Locker `00822`). Unmeasured until a run.
+- **Replay support:** each run record now logs every search's returned chunk ids, and query embeddings are cached in `evals/runs/embeddings.pkl`, shared with `bench_retrieval`.
+- 353 tests pass.
+
+### 33. First full run on entries 31–32 *(measurement, no code change)*
+
+- **Run:** `financebench-preview-20261110-034853`, gpt-5.4, 1 trial; the dev gate was skipped at the user's request.
+- **Score:** **123/150 (82.0%)** adjudicated, 122 official, against 126 for the old answers (`-021452`) under the same judge. The −3 is noise: 7 gained, 10 lost, McNemar p=0.63.
+- **What worked:**
+  - direction check: Adobe `00438`, Boeing `00678`;
+  - fan-out: Pfizer `00283` found the 10-Q;
+  - "each row": Verizon `02024` gave both amounts.
+- **What broke:**
+  - refusals went from 8 to 15;
+  - the "names no company" instruction made Best Buy `00288` refuse because no company is named, and sent Ulta `00601` to Amcor's filing;
+  - J&J `00651` and JPM `00299` flipped back by chance.
+- **Cost:** 3.06M input tokens, 49% cached, and 95k output, about $5.70 at the reported gpt-5.4 rates (unconfirmed).
+- **Next:** drop the "names no company" sentence, keep the per-company fan-out, and rerun.
+
+### 34. Reverted the system to the `-021452` version *(user decision)*
+
+- **Why:** `-021452` (126/150 under the corrected judge) is the best measured score; entries 31–32's system changes measured 123 (entry 33).
+- **Reverted:**
+  - the validator changes and the direction check;
+  - the question passed to `validate`;
+  - the prompt edits;
+  - the harness's stemming, year stripping and fan-out prompt;
+  - the `snowballstemmer` dependency.
+- **Verified:**
+  - the prompt hashes to `2455f05d0284`, the same as `-021452`'s run metadata;
+  - 330 tests pass (316 at session start + 14 judge tests).
+- **Kept:** measurement changes, which don't affect answers:
+  - the judge fixes and the 6 gold corrections;
+  - per-search chunk-id logging, `cached_input_tokens` in run records, and the query-embedding cache.
+- **Saved:** today's reverted code is in the session scratchpad (`today_work/`), so it can be restored.
+- **Line endings:** `git stash` had converted `instructions.md` to CRLF, which changed its hash (`268c796d4802`) but not the text the model reads; it's back to LF.
+
+### 35. Dev regression on the reverted system *(measurement, no code change)*
+
+- **Run:** `dev-20261110-054238`, gpt-5.4-mini, 56 × 3, code `378ffa2` + uncommitted, prompt `2455f05d0284` (the entry 34 revert).
+- **Result:**
+  - 167/168 runs correct, 55/56 questions right on all 3 runs (CI 91–100%); the one miss was `cmp-amzn-sales` in 1 run.
+  - 0/168 answers with an uncited figure, 0 failures, 1/141 confidently wrong.
+  - p50 3.1s, p95 6.6s; 12,008 mean input tokens.
+- **Same 26 questions as the first dev run** (filtered, scored with `--summarize`), compared with `dev-20261106-225724` (`b8a0ede`):
+  - uncited 9/76 → 0/78;
+  - p95 10.8s → 7.4s (−31.5%);
+  - questions right on all 3 runs 23/26 → 25/26;
+  - mean input tokens 12,310 → 11,902, only −3%. Later changes gave back most of the −13% that `4b9653c` had.
+- **Failed attempts first:** `dev-20261110-053435` failed 168/168 upstream on an invalidated OpenAI key (401). It is not a result. The earlier `-013913` (52 upstream failures) and `-034009` (111/168) also didn't complete.
+- **Caveat:** dev is tuned on. It's one run, and the 26-question comparison spans every change since `b8a0ede`, not one change.
+
 ## Draft resume bullets
 
 - Built a retrieval-augmented assistant over 25 SEC 10-K filings that answers analyst questions with verified citations, scoring **89–91% across two independent held-out evaluations (49/54 and 40/45 questions)** and refusing **100%** of out-of-scope and investment-advice questions, at a **2.5s median latency**.

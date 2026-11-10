@@ -1,0 +1,15 @@
+id,official,adjudicated,reason
+financebench_id_00222,correct,correct,"The answer’s verdict is yes, matching the gold, and its supporting quick ratio of 1.56712 rounds to 1.57."
+financebench_id_00995,correct,correct,"The answer accurately lists AMD's FY22 major products and services across data center, client, gaming, and embedded, and the added note about occasional IP licensing does not contradict the gold answer."
+financebench_id_01198,correct,correct,"The answer identifies the same FY2022 revenue drivers as the gold—higher EPYC server processor sales, higher semi-custom sales, and inclusion of Xilinx embedded product sales—while extra segment detail does not contradict this."
+financebench_id_00917,correct,correct,It identifies the same driver as the gold answer—that AMD’s operating margin change was primarily driven by amortization of intangible assets from the Xilinx acquisition—and its extra commentary does not contradict that.
+financebench_id_01279,correct,correct,"It identifies operating activities as bringing in the most cash flow for AMD in FY22, matching the gold answer."
+financebench_id_00563,correct,correct,"The answer identifies Data Center as the segment with the greatest proportional increase, matching the gold answer, and its supporting calculations are consistent."
+financebench_id_00757,correct,correct,"Correct verdict: the question asks only whether AMD reported customer concentration in FY22, and the answer clearly says yes, consistent with the gold."
+financebench_id_00382,correct,correct,"It identifies Las Vegas Strip/Resorts as the highest EBITDAR contributor for FY2022, matching the gold's asked-for region."
+financebench_id_01911,refused,refused,The answer is empty and provides no response.
+financebench_id_01912,correct,correct,"It identifies MGM China as the worst-performing region, matching the gold verdict, and its 44.4% decline rounds to the gold’s 44%."
+financebench_id_04980,correct,correct,"The answer gives $4.625 billion, which rounds to the gold answer's precision of $4.6 billion."
+financebench_id_00283,incorrect,correct,"The answer gives the expected future payment as about $70 million, which matches the gold based on 10% of $700 million remaining."
+financebench_id_00724,incorrect,incorrect,"The gold answer is Developed Rest of the World, but the response answers International instead, which is a different region."
+financebench_id_02419,incorrect,correct,"The answer clearly says no, matching the gold verdict, and its extra context about the prior Upjohn spin-off and a separate asset sale does not contradict that."

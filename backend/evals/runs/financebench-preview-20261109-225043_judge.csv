@@ -1,0 +1,123 @@
+id,official,adjudicated,reason
+financebench_id_00591,incorrect,incorrect,"Incorrect: the question asks only for the verdict, and the answer says Adobe’s free cash flow conversion did not improve in FY2022, while the gold verdict is that it did improve."
+financebench_id_01319,correct,correct,The answer states that restructuring costs were not explicitly outlined in AES Corporation’s FY2022 income statements and correctly gives the amount as 0.
+financebench_id_00540,refused,refused,The answer is empty and provides no response.
+financebench_id_10420,correct,correct,"The answer’s worked ROA is -0.01531, which is -1.53% and rounds to the gold’s -0.02 at two decimal places after converting percent to ratio."
+financebench_id_06655,incorrect,incorrect,It gives 165.80 days instead of the correct 93.86 and uses FY2017 net sales rather than the required FY2017 cost of sales in the denominator.
+financebench_id_08135,correct,correct,"The answer gives a year-over-year revenue change of 30.8%, which matches the gold after rounding the provided calculation to one decimal place."
+financebench_id_08286,correct,correct,"It gives Amazon's FY2019 net income attributable to shareholders as $11,588 million, matching the gold answer."
+financebench_id_03882,correct,correct,"The answer gives net accounts receivable as $1,615.9 million, which rounds to the gold answer of $1,616 million."
+financebench_id_01935,correct,correct,The answer matches the gold: the 8-K concerned supplemental indentures for the 2026 and 2028 senior notes substituting Amcor Flexibles North America for Amcor Finance and assuming the related covenants.
+financebench_id_00799,correct,correct,"The question asks only for the verdict, and the answer correctly says the quick ratio improved from FY2022 to FY2023; its supporting figures use a different reasonable definition and do not contradict that verdict."
+financebench_id_01079,incorrect,incorrect,"It omits one FY2023 acquisition and misplaces the Czech Republic acquisition to FY2022, whereas the gold lists three acquisitions all in FY2023 and does not ask for FY2022/FY2021 commentary."
+financebench_id_01148,correct,correct,"It identifies Amcor's primary industry as packaging, which matches the gold answer; the extra end-market detail does not conflict."
+financebench_id_00684,correct,correct,"The answer’s verdict is no, which matches the gold, and this question asks only for the verdict."
+financebench_id_01936,incorrect,incorrect,"The question asks for the nature and purpose of the restructuring liability, and the gold answer identifies it as primarily employee liabilities (87% of total), but the answer does not give that requested characterization and instead provides broader breakdown/context."
+financebench_id_01928,incorrect,incorrect,"The answer does not provide the requested FY2023 Adjusted Non-GAAP EBITDA figure of $2,018mn and instead discusses a different metric."
+financebench_id_01930,correct,correct,"The answer says sales were up $7 million, which it correctly characterizes as 0% or flat versus FY 2022, matching the asked-for real change."
+financebench_id_03069,correct,correct,"The answer gives 4.2%, and its supporting calculation 167 ÷ 3,991 = 0.0418441 rounds to 4.2%, matching the gold."
+financebench_id_00476,correct,correct,"The answer says there were no debt securities registered to trade on a national securities exchange under American Express’ name in 2022, which matches the gold."
+financebench_id_01028,incorrect,incorrect,"The answer does not clearly give the asked-for geographies as United States, EMEA, APAC, and LACC, instead framing them as United States versus outside the United States with extra segment discussion."
+financebench_id_00723,refused,refused,The answer is empty and provides no verdict.
+financebench_id_00720,correct,correct,"The answer correctly states that gross margin is not a useful metric for American Express, a financial services company, and explains performance using other measures rather than gross profit."
+financebench_id_01351,correct,correct,"It states the effective tax rate fell from 24.6% to 21.6%, a decrease of 3.0 percentage points, which matches the gold."
+financebench_id_01964,refused,refused,The answer is empty and provides no response.
+financebench_id_01981,correct,correct,"The answer gives the requested verdict, Yes, which matches the gold, and its supporting detail does not contradict it."
+financebench_id_05718,correct,correct,"$0.389 billion rounds to the gold answer of $0.4 billion at one decimal place, so the asked-for figure matches."
+financebench_id_04254,correct,correct,"It gives $1,832 million, which matches the gold's $1832 million, and the supporting calculation 1,196 + 636 = 1,832 is consistent."
+financebench_id_00070,correct,correct,"The answer gives the required verdict—no, it did not have positive working capital—and its added note about relevance does not contradict the gold."
+financebench_id_02608,correct,correct,"The answer gives the requested 3-year average net profit margin as 2.8%, and its underlying calculation of 2.81546% rounds to the gold answer’s 2.8%."
+financebench_id_04417,correct,correct,"The answer gives the FY2019 year-end inventories as $5,409 million, which matches the gold answer exactly."
+financebench_id_00685,correct,correct,"The answer’s verdict is yes—Best Buy’s gross margins stayed within roughly a 2-point year-to-year range, with changes of +0.1 and -1.1 percentage points, matching the gold."
+financebench_id_01077,correct,correct,The answer identifies the two major acquisitions as Current Health and Yardbird in FY2022 and correctly states there were no other major acquisitions shown for FY2023 or FY2021.
+financebench_id_01275,correct,correct,"It identifies operating activities as bringing in the most cash flow, and the cited $1,824 million matches the gold's $1.8 billion after unit conversion and rounding."
+financebench_id_00288,correct,correct,"Correct—the question asks only whether there was a drop, and the answer clearly says yes, which matches the gold verdict."
+financebench_id_00460,incorrect,incorrect,"The answer’s verdict is self-contradictory: it says the stores “increased” from 982 to 969, but those figures show a decrease, so the answer is inconsistent despite identifying a drop of 13 stores."
+financebench_id_01902,incorrect,incorrect,"The question asks which category performed best by top-line in Q2 FY2024 domestic market, and the gold answer identifies Entertainment as best-performing, while the response instead names Computing and Mobile Phones."
+financebench_id_04660,correct,correct,"The answer gives 1.73x, and its underlying calculation 1,001,425 ÷ 577,464 = 1.73418 rounds to 1.73, matching the gold."
+financebench_id_03838,correct,correct,"The answer gives 101.5%, which matches the gold after rounding the provided working (101.497%) to one decimal place."
+financebench_id_07661,correct,correct,"The answer gives $381.6 million, which rounds to the gold answer of $382 million at the gold’s precision."
+financebench_id_10285,correct,correct,"The answer states Boeing’s FY2018 net property, plant, and equipment as $12,645 million, which matches the gold answer of $12,645 million."
+financebench_id_00517,refused,refused,The answer is empty and provides no response to the question.
+financebench_id_01091,correct,correct,"The answer gives the correct yes verdict and identifies ongoing 737 MAX crash-related lawsuits in FY2022, which matches the gold's substance about Lion Air and Ethiopian Airlines litigation."
+financebench_id_00678,incorrect,incorrect,"The question asks only for a verdict, and the answer does not give the gold verdict of yes; instead it argues gross margin is not a useful company-wide metric for Boeing."
+financebench_id_01290,correct,correct,"It identifies Boeing’s primary customers as commercial airlines and the U.S. government, and the extra mention of other government customers worldwide does not contradict the gold answer."
+financebench_id_00464,correct,correct,"The answer gives the required verdict of yes, matching the gold, and its added note about seasonality does not contradict that verdict."
+financebench_id_00494,correct,correct,It identifies the same FY2023 production-rate changes as the gold—higher 737 and 787 rates and resumption of 777X production—and the extra aircraft details do not contradict that.
+financebench_id_00585,incorrect,incorrect,"The answer gives FY2021 as positive 14.7% and FY2022 as negative 0.6%, but the gold says FY2021 was -14.76% and FY2022 was +0.62%."
+financebench_id_03473,incorrect,incorrect,"The answer gives 1.42% (0.0142493), which rounds to 0.01 at two decimal places as a ratio, but the question asks for ROA and the gold answer is 0.01, so the percentage-format answer is a different asked-for figure."
+financebench_id_09724,correct,correct,"It gives the asked-for FY2021 COGS % margin as 39.7%, and the calculation 15,357 / 38,655 = 0.397284 rounds to 39.7%."
+financebench_id_06272,correct,correct,"The answer’s working gives 0.798156, which rounds to 0.80 at two decimal places and matches the gold’s 0.8."
+financebench_id_10130,incorrect,incorrect,"The answer gives 76.17 days, which does not match the gold answer of 63.86 days to two decimal places."
+financebench_id_02981,incorrect,incorrect,The answer does not provide the requested FY2019–FY2021 3-year average from all three years and gives 10.5% instead of the gold 10.3%.
+financebench_id_01346,correct,correct,"The answer gives a change of 2.7 percentage points based on 20.2% to 22.9%, which rounds to the gold’s 20% to 23%."
+financebench_id_00005,correct,correct,"The question asks only for the verdict, and the answer clearly says Corning had positive working capital, matching the gold's yes verdict despite using a different reasonable calculation."
+financebench_id_04209,correct,correct,"The answer gives total assets as $59,268 million, which matches the gold answer of $59268 in USD millions."
+financebench_id_05915,correct,correct,"The answer gives 17.98x, and its underlying calculation 194,579 / ((11,349 + 10,292)/2) = 17.9824 rounds to the gold answer of 17.98."
+financebench_id_00790,correct,correct,"Correct: the question asks only for a yes/no verdict, and the answer clearly says CVS Health looks capital-intensive in FY2022, which matches the gold’s verdict."
+financebench_id_01107,refused,refused,The answer is empty and provides no response to the question.
+financebench_id_01244,correct,correct,"Correct: the answer’s verdict is yes—CVS paid quarterly dividends in 2022 at $0.55 per share—which matches the gold, and this question asks only for the verdict."
+financebench_id_00839,incorrect,incorrect,"The question asks only for a yes/no verdict, and the answer says it cannot confirm previous CEO experience, which conflicts with the gold verdict of Yes."
+financebench_id_00822,refused,refused,The answer explicitly says it can't determine the result and does not provide an answer to whether any nominee had substantially more votes against than the others.
+financebench_id_04103,refused,refused,The answer is empty and provides no attempt to calculate or state the FY2019 cash conversion cycle.
+financebench_id_03471,correct,correct,"The answer’s computed ratio is 0.683615, which rounds to 0.68 to two decimal places, matching the gold answer."
+financebench_id_04854,correct,correct,"The answer gives FY2020 free cash flow as $3,215.4 million, which rounds to the gold answer of $3,215 million."
+financebench_id_10136,correct,correct,"The answer computes 1 - 1,244.5 / 2,735.0 = 0.544973, which rounds to 0.54 and matches the asked-for FY2022 retention ratio."
+financebench_id_00956,correct,correct,"The answer gives the required verdict of no, and its supporting figures do not contradict that verdict."
+financebench_id_00669,correct,correct,The answer correctly states that gross margin is not especially useful here and gives the same FY2022 cost-of-products-sold drivers as the gold answer without contradiction.
+financebench_id_00711,correct,correct,"It gives the asked-for inventory turnover as about 2.7 times, matching the gold calculation after rounding."
+financebench_id_00651,incorrect,incorrect,"Incorrect: the question asks only for the verdict, and the gold verdict is No, but the answer says Yes."
+financebench_id_01484,correct,correct,It matches the gold exactly: U.S. sales rose 3.0% while international sales fell 0.6% in FY2022.
+financebench_id_01488,correct,correct,"It identifies the Consumer Health business segment as the discontinued operation from August 30, 2023 onward, matching the gold answer."
+financebench_id_01490,correct,correct,"The answer states that Johnson & Johnson will recognize an approximately $20 billion gain from the Consumer Health/Kenvue separation, matching the gold amount asked for."
+financebench_id_01491,correct,correct,"It gives the asked-for amount, $13.2 billion in cash proceeds from the Kenvue separation, matching the gold answer."
+financebench_id_01487,correct,correct,"The answer gives the requested verdict 'Yes,' which matches the gold, and its supporting figures do not contradict it."
+financebench_id_00299,correct,correct,"It identifies Corporate as the lowest-revenue segment and gives -$473 million, matching the gold answer."
+financebench_id_02119,refused,refused,The answer is empty and provides no response.
+financebench_id_00206,correct,correct,"The answer gives the requested verdict that gross margin is not a relevant metric for JPM, which matches the gold."
+financebench_id_00394,incorrect,incorrect,"It names the wrong segment and gives a net income that does not match the gold; the highest was Corporate & Investment Bank at $3,725 million."
+financebench_id_02049,correct,correct,"The answer gives the correct yes/no verdict that VaR decreased in Q2 2023 versus Q2 2022, and the supporting figures are consistent with that verdict."
+financebench_id_10499,correct,correct,"The answer gives an inventory turnover ratio of 6.25, and its underlying calculation 16,830 / ((2,721 + 2,667)/2) = 6.24722 rounds to 6.25, matching the gold."
+financebench_id_04412,correct,correct,"The answer gives an asset turnover ratio of 1.33, and its supporting calculation 65,398 / ((50,710 + 47,528) / 2) = 1.33142 rounds to 1.33, matching the gold."
+financebench_id_03031,correct,correct,"It gives the requested FY2021 net working capital as $5,818 million, matching the gold exactly, and the supporting calculation 19,815 minus 13,997 equals 5,818."
+financebench_id_03718,incorrect,incorrect,"The asked-for figure is wrong: using FY2020 total net sales of 65,398 and FY2022 of 65,984, the 2-year CAGR is about 0.4% to one decimal place, not 0.9%."
+financebench_id_04171,refused,refused,The answer is empty and provides no amount.
+financebench_id_03849,correct,correct,"The answer gives 7.9%, which matches the gold after rounding, and its shown calculation supports that figure."
+financebench_id_01254,correct,correct,"The answer gives the requested verdict of yes, matching the gold, and its supporting details do not contradict that verdict."
+financebench_id_00407,correct,correct,"It identifies corporate bonds as the largest short-term investment, which is exactly what the question asks for."
+financebench_id_04700,correct,correct,"It gives FY2016 Microsoft COGS as $32,780 million, matching the gold answer exactly and correctly identifying it as total cost of revenue from the income statement."
+financebench_id_00552,incorrect,incorrect,"The question asks only for the verdict, and the answer says 'Yes' while the gold verdict is 'No'."
+financebench_id_04458,correct,correct,"The answer gives the requested FY2015 unadjusted EBITDA margin as 5.4%, and its calculation rounds to the gold answer."
+financebench_id_03282,refused,refused,The answer is empty and provides no response.
+financebench_id_04302,incorrect,incorrect,"It gives 56.2% instead of the gold 55.1% and explicitly says FY2016 was not available from the statement, so it does not provide the requested FY2016–FY2018 average based on the plain statement information."
+financebench_id_03531,correct,correct,"The answer matches the gold exactly, giving total current assets of $16,525 million for FY2019."
+financebench_id_04080,correct,correct,"The answer gives 3.46x, and its underlying calculation 24,576 / ((7,367 + 6,854) / 2) = 3.4563 rounds to the gold answer of 3.46."
+financebench_id_01163,incorrect,incorrect,"The answer chooses financing activities, but the highest cash flow in FY2023 was from operations."
+financebench_id_00080,correct,correct,"The question asks only for the verdict, and the answer correctly says PayPal had positive working capital in FY2022; the differing amount is supporting detail and does not affect the asked-for verdict."
+financebench_id_01009,incorrect,incorrect,The answer gives different primary geographies than the gold by replacing North America with United States and Canada and collapsing the listed regions into five/seven segments instead of the gold’s specific geography list.
+financebench_id_00735,correct,correct,"The answer says no materially important ongoing legal battles were identified in FY2022 or FY2021 and supports that management did not expect a material adverse effect, matching the gold."
+financebench_id_01328,incorrect,correct,"The answer states 0 because restructuring costs are not explicitly outlined in PepsiCo's FY2022 income statement, which matches the gold."
+financebench_id_03620,correct,correct,"The answer gives the requested FY2022 unadjusted EBITDA less capex as USD 9,068 million, which matches the gold exactly and uses the stated components consistently."
+financebench_id_04481,correct,correct,"It gives the requested FY2022 unadjusted EBITDA margin as 16.5%, and the supporting calculation (14,275 / 86,392 = 0.165235) rounds to 16.5% as in the gold answer."
+financebench_id_01482,correct,correct,It gives the asked-for outcome and matches the gold verdict that the proposal was defeated.
+financebench_id_00705,correct,correct,"It states the agreement increased by $400 million, which matches the gold answer's $400,000,000 increase."
+financebench_id_00882,refused,refused,The answer is empty and provides no response to the question.
+financebench_id_01474,correct,correct,It gives the asked-for reason—PepsiCo raised guidance due to a strong start to FY2023/strong first-quarter performance—which matches the gold.
+financebench_id_01476,correct,correct,"It states the requested increase as 1 percentage point, matching the gold answer."
+financebench_id_00302,correct,correct,"The answer gives the requested verdict only, and it matches the gold: PPNE increased from FY20 to FY21."
+financebench_id_00702,correct,correct,The answer gives the correct yes verdict and identifies the gain on completion of the Consumer Healthcare JV transaction as the nonstandard event that substantially increased 2019 net income.
+financebench_id_02416,incorrect,incorrect,"The answer names Arena, GBT, and Biohaven, but the report’s three main acquired companies in the gold answer are Trillium, Array, and Therachon."
+financebench_id_00746,correct,correct,"The answer correctly states that Ulta Beauty had no debt securities registered under Section 12(b) as of FY2023, which matches the gold answer."
+financebench_id_00521,correct,correct,"It answers that there were no acquisitions in FY2023 and FY2022, which matches the gold, and the extra note about FY2020 does not contradict that."
+financebench_id_00601,correct,correct,It identifies the same drivers as the gold answer—lower marketing expense and leverage on incentive compensation due to higher sales—with extra offset detail that does not contradict the asked-for cause.
+financebench_id_00603,incorrect,incorrect,"The gold answer specifically says the increase was driven by the opening of 47 new stores, while the answer gives broader drivers and does not identify that asked-for cause."
+financebench_id_00605,incorrect,incorrect,"It gives 80.3% using a different Q4 repurchase amount, while the gold answer is 36% based on $328.1 million out of $900 million."
+financebench_id_00606,correct,correct,"The question asks only for the verdict, and the answer clearly says wages expense as a percent of net sales increased in FY2023, matching the gold."
+financebench_id_00859,correct,correct,"It identifies cross currency swaps as the highest and $32.5 billion matches the gold's $32,502 million after unit conversion and rounding."
+financebench_id_02024,correct,correct,"It gives both asked-for 2024 retiree payment estimates and they match the gold amounts: $1,097 million for pension benefits and $862 million for health care and life insurance benefits."
+financebench_id_00216,correct,correct,"Correct verdict: it says Verizon does not have a strongly healthy liquidity position, which matches the gold’s 'No,' and this question asks only for the verdict."
+financebench_id_00215,correct,correct,"Correct—the question asks only for a yes/no verdict, and the answer clearly says Verizon is capital intensive without contradicting itself."
+financebench_id_00566,incorrect,incorrect,"The question asks only for the verdict, and the answer says 'Yes' while its own figures show debt decreased from $150,868 million in 2021 to $150,639 million in 2022, so the correct verdict is No."
+financebench_id_06247,incorrect,incorrect,The answer’s computed DPO of 42.89 does not match the gold answer of 42.69 when rounded to two decimal places.
+financebench_id_04784,incorrect,incorrect,"It gives the opposite direction to its own figures and the gold: 4.1% to 4.3% is an increase of 0.2 percentage points, not a decrease of 0.2."
+financebench_id_06741,correct,correct,"The answer gives the requested 3-year average unadjusted EBITDA margin as 6.2%, matching the gold after rounding to one decimal place."
