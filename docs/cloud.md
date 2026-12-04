@@ -165,7 +165,7 @@ You should see `{"status":"ok"}`. Press `Ctrl+C` in the first window to stop it.
 **Why:** your real keys must never sit in the image or in git. Secrets Manager stores them, and AWS hands them to the container when it starts.
 
 1. Go to **Secrets Manager** → **Store a new secret** → **Other type of secret**.
-2. Add three rows, copying the values from `backend/.env`:
+2. Add three rows, copying the values from `backend/.env`. Paste `DATABASE_URL` **without the quotes** around it in `.env`, or the app fails at startup with "Could not parse SQLAlchemy URL":
 
    | Key | Value |
    | --- | ----- |
@@ -229,6 +229,8 @@ aws iam attach-role-policy --role-name ecsInfrastructureRoleForExpressServices -
 ```
 
 ## Step 8: Upload the image and start the backend
+
+**Do Step 12 (lock it down) before this step.** The backend is public as soon as this step finishes, and with sign-ups open anyone could create an account and spend your OpenAI money.
 
 Create a place for images and upload this one:
 
