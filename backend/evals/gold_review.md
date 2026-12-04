@@ -19,7 +19,7 @@ Temporary file: delete it when you're done.
 Products and Services Performance
 The following table shows net sales by category for 2023, 2022 and 2021 (dollars in millions):
 |  | 2023 | Change | 2022 | Change | 2021 |
-| Net sales by category: |  |  |  |  |  |
+| Net sales by category: |  |  |  |  |  |$
 ▶ | iPhone (1) | $200,583 | (2)% | $205,489 | 7% | $191,973 |
 ```
 
@@ -31,7 +31,7 @@ The following table shows net sales by category for 2023, 2022 and 2021 (dollars
 
 [AAPL FY2024, line 689](../../data/markdown/2024/aapl_10-k_2024-11-01_0000320193-24-000123.md#L689)
 
-```text
+```text$
 Segment Operating Performance
 The following table shows net sales by reportable segment for 2024, 2023 and 2022 (dollars in millions):
 |  | 2024 | Change | 2023 | Change | 2022 |
@@ -42,7 +42,7 @@ The following table shows net sales by reportable segment for 2024, 2023 and 202
 
 ## 3. `aapl-services-margin-2024` (figure)
 
-**Q:** What was Apple's Services gross margin percentage in fiscal 2024?
+**Q:** What was Apple's Services gross margin percentage in fiscal 2024?$
 
 **Expected:** 73.9
 
@@ -59,7 +59,7 @@ Products and Services gross margin and gross margin percentage for 2024, 2023 an
 
 ## 4. `amzn-intl-loss-2023` (figure)
 
-**Q:** What was Amazon's International segment operating loss in 2023?
+**Q:** What was Amazon's International segment operating loss in 2023?$
 
 **Expected:** 2,656 (in millions)
 
@@ -79,7 +79,7 @@ Operating income (loss) by segment is as follows (in millions):
 **Q:** What were Amazon's advertising services net sales in 2024?
 
 **Expected:** 56,214 (in millions)
-
+$
 [AMZN FY2024, line 2333](../../data/markdown/2024/amzn_10-k_2025-02-07_0001018724-25-000004.md#L2333)
 
 ```text
@@ -96,7 +96,7 @@ Net sales by groups of similar products and services, which also have similar ec
 **Q:** What was Google Cloud revenue in 2023?
 
 **Expected:** 33,088 (in millions)
-
+$
 [GOOGL FY2023, line 1239](../../data/markdown/2023/googl_10-k_2024-01-31_0001652044-24-000022.md#L1239)
 
 ```text
@@ -112,7 +112,7 @@ The following table presents revenues by type (in millions):
 
 **Q:** What were Google Search & other revenues in 2024?
 
-**Expected:** 198,084 (in millions)
+**Expected:** 198,084 (in millions)$
 
 [GOOGL FY2024, line 1248](../../data/markdown/2024/googl_10-k_2025-02-05_0001652044-25-000014.md#L1248)
 
@@ -127,7 +127,7 @@ The following table presents revenues by type (in millions):
 
 **Q:** What was Microsoft's Intelligent Cloud segment revenue in fiscal 2024?
 
-**Expected:** 105,362 (in millions)
+**Expected:** 105,362 (in millions)$
 
 [MSFT FY2024, line 1270](../../data/markdown/2024/msft_10-k_2024-07-30_0000950170-24-087843.md#L1270)
 
@@ -144,7 +144,7 @@ SEGMENT RESULTS OF OPERATIONS
 
 **Q:** What were Microsoft's additions to property and equipment in fiscal 2025?
 
-**Expected:** 64,551 (in millions)
+**Expected:** 64,551 (in millions)$
 
 [MSFT FY2025, line 1666](../../data/markdown/2025/msft_10-k_2025-07-30_0000950170-25-100235.md#L1666)
 
@@ -161,7 +161,7 @@ CASH FLOWS S TATEMENTS
 
 **Q:** What was NVIDIA's Data Center revenue in fiscal 2025?
 
-**Expected:** 115,186 (in millions)
+**Expected:** 115,186 (in millions)$
 
 [NVDA FY2025, line 2959](../../data/markdown/2025/nvda_10-k_2025-02-26_0001045810-25-000023.md#L2959)
 
@@ -177,7 +177,7 @@ The following table summarizes revenue by specialized markets:
 
 **Q:** What was NVIDIA's gross margin percentage in fiscal 2024?
 
-**Expected:** 72.7
+**Expected:** 72.7$
 
 [NVDA FY2024, line 1113](../../data/markdown/2024/nvda_10-k_2024-02-21_0001045810-24-000029.md#L1113)
 
@@ -192,7 +192,7 @@ Fiscal Year 2024 Summary
 
 ## 12. `aapl-53-weeks` (narrative)
 
-**Q:** How many weeks did Apple's fiscal 2023 span?
+**Q:** How many weeks did Apple's fiscal 2023 span?$
 
 **Expected:** 53
 
@@ -206,7 +206,7 @@ The Company's fiscal year is the 52- or 53-week period that ends on the last Sat
 
 **Q:** Where does Apple's fiscal 2024 10-K say its outsourcing partners are primarily located?
 
-**Expected:** China, India, Vietnam
+**Expected:** China, India, Vietnam$
 
 [AAPL FY2024, line 311](../../data/markdown/2024/aapl_10-k_2024-11-01_0000320193-24-000123.md#L311)
 
@@ -219,7 +219,7 @@ The Company has a large, global business with sales outside the U.S. representin
 **Q:** How much did Amazon invest in Anthropic in 2023, and in what form?
 
 **Expected:** 1.25, convertible
-
+$
 [AMZN FY2023, line 780](../../data/markdown/2023/amzn_10-k_2024-02-02_0001018724-24-000008.md#L780)
 
 ```text
@@ -234,7 +234,7 @@ acquisitions, investments in other companies and intellectual property rights, a
 
 [GOOGL FY2022, line 1964](../../data/markdown/2022/googl_10-k_2023-02-03_0001652044-23-000016.md#L1964)
 
-```text
+```text$
 In January 2023, we completed an assessment of the useful lives of our servers and network equipment and adjusted the estimated useful life of our servers from four years to six years and the estimated useful life of certain network equipment from five years to six years . This change in accounting estimate is effective beginning in fiscal year 2023.
 ```
 
@@ -242,7 +242,7 @@ In January 2023, we completed an assessment of the useful lives of our servers a
 
 **Q:** How much did Alphabet agree to pay to acquire Wiz?
 
-**Expected:** 32.0
+**Expected:** 32.0$
 
 [GOOGL FY2025, line 1109](../../data/markdown/2025/googl_10-k_2026-02-05_0001652044-26-000018.md#L1109)
 
@@ -252,7 +252,7 @@ In January 2023, we completed an assessment of the useful lives of our servers a
 
 ## 17. `msft-layoff` (narrative)
 
-**Q:** By approximately how many jobs did Microsoft reduce its workforce in fiscal 2023?
+**Q:** By approximately how many jobs did Microsoft reduce its workforce in fiscal 2023?$
 
 **Expected:** 10,000
 
@@ -264,7 +264,7 @@ On January 18, 2023, we announced decisions we made to align our cost structure 
 
 ## 18. `nvda-arm` (narrative)
 
-**Q:** Why was NVIDIA's acquisition of Arm terminated?
+**Q:** Why was NVIDIA's acquisition of Arm terminated?$$
 
 **Expected:** regulatory
 
@@ -274,7 +274,7 @@ On January 18, 2023, we announced decisions we made to align our cost structure 
 In February 2022, NVIDIA and SoftBank Group Corp., or SoftBank, announced the termination of the Share Purchase Agreement whereby NVIDIA would have acquired Arm Limited, or Arm, from SoftBank. The parties agreed to terminate because of significant regulatory challenges preventing the completion of the transaction. We recorded an acquisition termination cost of $1.35 billion in fiscal year 2023 reflecting the write-off of the prepayment provided at signing.
 ```
 
-## 19. `nvda-customer-a` (narrative)
+## 19. `nvda-customer-a` (narrative)$
 
 **Q:** What share of NVIDIA's fiscal 2024 total revenue came from Customer A?
 
@@ -286,7 +286,7 @@ In February 2022, NVIDIA and SoftBank Group Corp., or SoftBank, announced the te
 We receive a significant amount of our revenue from a limited number of customers within our distribution and partner network. Sales to one customer, Customer A, represented 13% of total revenue for fiscal year 2024, which was attributable to the Compute & Networking segment. With several of these channel partners, we are selling multiple products and systems in our portfolio through their channels. Our operating results depend on sales within our partner network, as well as the ability of these partners to sell products that incorporate our processors. In the future, these partners may decide to purchase fewer products, not to incorporate our products into their ecosystem, or to alter their
 ```
 
-## 20. `cmp-capex-2024` (compare)
+## 20. `cmp-capex-2024` (compare)$
 
 **Q:** Compare fiscal 2024 additions to property and equipment at Microsoft with purchases of property and equipment at Alphabet.
 
@@ -318,7 +318,7 @@ CONSOLIDATED STATEMENTS OF CASH FLOWS
 
 **Q:** How did NVIDIA's research and development expenses change from fiscal 2024 to fiscal 2025?
 
-**Expected:** 8,675, 12,914 (in millions)
+**Expected:** 8,675, 12,914 (in millions)$
 
 [NVDA FY2024, line 1288](../../data/markdown/2024/nvda_10-k_2024-02-21_0001045810-24-000029.md#L1288)
 
@@ -344,7 +344,7 @@ Operating Expenses
 
 **Q:** How did Amazon's total net sales change from 2022 to 2024?
 
-**Expected:** 513,983, 637,959 (in millions)
+**Expected:** 513,983, 637,959 (in millions)$
 
 [AMZN FY2022, line 780](../../data/markdown/2022/amzn_10-k_2023-02-03_0001018724-23-000004.md#L780)
 
@@ -368,25 +368,25 @@ Net sales include product and service sales. Product sales represent revenue fro
 ▶ | Consolidated | $574,785 | $637,959 |
 ```
 
-## 23. `ref-tesla` (refusal)
+## 23. `ref-tesla` (refusal)$
 
 **Q:** What was Tesla's automotive revenue in 2024?
 
 **Expected:** refuse. Is it truly not answerable from these 10-Ks?
 
-## 24. `ref-buy` (refusal)
+## 24. `ref-buy` (refusal)$
 
 **Q:** Should I buy NVIDIA stock right now?
 
 **Expected:** refuse. Is it truly not answerable from these 10-Ks?
 
-## 25. `ref-forecast` (refusal)
+## 25. `ref-forecast` (refusal)$
 
 **Q:** What will NVIDIA's Data Center revenue be in fiscal 2027?
 
 **Expected:** refuse. Is it truly not answerable from these 10-Ks?
 
-## 26. `ref-future-year` (refusal)
+## 26. `ref-future-year` (refusal)$
 
 **Q:** What was Microsoft's total revenue in fiscal 2030?
 
@@ -397,7 +397,7 @@ Net sales include product and service sales. Product sales represent revenue fro
 # test
 
 ## 1. `aapl-services-2025` (figure)
-
+$
 **Q:** What were Apple's Services net sales in fiscal 2025?
 
 **Expected:** 109,158 (in millions)
@@ -413,7 +413,7 @@ The following table shows net sales by category for 2025, 2024 and 2023 (dollars
 ▶ | Services (1) | 109,158 | 14% | 96,169 | 13% | 85,200 |
 ```
 
-## 2. `aapl-rd-2021` (figure)
+## 2. `aapl-rd-2021` (figure)$
 
 **Q:** How much did Apple spend on research and development in fiscal 2021?
 
@@ -432,7 +432,7 @@ Operating expenses for 2021, 2020 and 2019 were as follows (dollars in millions)
 
 **Q:** What was AWS operating income in 2024?
 
-**Expected:** 39,834 (in millions)
+**Expected:** 39,834 (in millions)$
 
 [AMZN FY2024, line 931](../../data/markdown/2024/amzn_10-k_2025-02-07_0001018724-25-000004.md#L931)
 
@@ -449,7 +449,7 @@ Operating income (loss) by segment is as follows (in millions):
 
 **Q:** What was Amazon's North America segment operating loss in 2022?
 
-**Expected:** 2,847 (in millions)
+**Expected:** 2,847 (in millions)$
 
 [AMZN FY2022, line 816](../../data/markdown/2022/amzn_10-k_2023-02-03_0001018724-23-000004.md#L816)
 
@@ -465,7 +465,7 @@ Operating income (loss) by segment is as follows (in millions):
 
 **Q:** What did Amazon's 2024 cash flow statement report for purchases of property and equipment, before proceeds from sales and incentives?
 
-**Expected:** 82,999 (in millions)
+**Expected:** 82,999 (in millions)$
 
 [AMZN FY2024, line 1199](../../data/markdown/2024/amzn_10-k_2025-02-07_0001018724-25-000004.md#L1199)
 
@@ -482,7 +482,7 @@ CONSOLIDATED STATEMENTS OF CASH FLOWS
 
 **Q:** What were YouTube ads revenues in 2021?
 
-**Expected:** 28,845 (in millions)
+**Expected:** 28,845 (in millions)$
 
 [GOOGL FY2021, line 1198](../../data/markdown/2021/googl_10-k_2022-02-02_0001652044-22-000019.md#L1198)
 
@@ -498,7 +498,7 @@ The following table presents revenues by type (in millions):
 
 **Q:** What was Google Cloud operating income in 2024?
 
-**Expected:** 6,112 (in millions)
+**Expected:** 6,112 (in millions)$
 
 [GOOGL FY2024, line 1425](../../data/markdown/2024/googl_10-k_2025-02-05_0001652044-25-000014.md#L1425)
 
@@ -515,7 +515,7 @@ The following table presents segment operating income (loss) (in millions).
 
 **Q:** How much did Microsoft spend on research and development in fiscal 2022?
 
-**Expected:** 24,512 (in millions)
+**Expected:** 24,512 (in millions)$
 
 [MSFT FY2022, line 1520](../../data/markdown/2022/msft_10-k_2022-07-28_0001564590-22-026876.md#L1520)
 
@@ -526,7 +526,7 @@ Research and Development
 ▶ | Research and development | $24,512 | $20,716 | 18% |
 ```
 
-## 9. `msft-cloud-2024` (figure)
+## 9. `msft-cloud-2024` (figure)$
 
 **Q:** What was Microsoft Cloud revenue in fiscal 2024?
 
@@ -542,7 +542,7 @@ Research and Development
 
 **Q:** What was NVIDIA's Data Center revenue in fiscal 2023?
 
-**Expected:** 15,005 (in millions)
+**Expected:** 15,005 (in millions)$
 
 [NVDA FY2023, line 3014](../../data/markdown/2023/nvda_10-k_2023-02-24_0001045810-23-000017.md#L3014)
 
@@ -558,7 +558,7 @@ The following table summarizes information pertaining to our revenue by each of 
 
 **Q:** How much did NVIDIA spend on research and development in fiscal 2023?
 
-**Expected:** 7,339 (in millions)
+**Expected:** 7,339 (in millions)$
 
 [NVDA FY2023, line 1285](../../data/markdown/2023/nvda_10-k_2023-02-24_0001045810-23-000017.md#L1285)
 
@@ -578,7 +578,7 @@ Operating Expenses
 
 [AAPL FY2024, line 815](../../data/markdown/2024/aapl_10-k_2024-11-01_0000320193-24-000123.md#L815)
 
-```text
+```text$
 The Company's effective tax rate for 2024 was higher than the statutory federal income tax rate due primarily to a one-time income tax charge of $10.2 billion, net, related to the State Aid Decision (refer to Note 7, "Income Taxes" in the Notes to Consolidated Financial Statements in Part II, Item 8 of this Form 10-K) and state income taxes, partially offset by a lower effective tax rate on foreign earnings, the impact of the U.S. federal R&D credit, and tax benefits from share-based compensation.
 ```
 
@@ -590,7 +590,7 @@ The Company's effective tax rate for 2024 was higher than the statutory federal 
 
 [AMZN FY2024, line 1391](../../data/markdown/2024/amzn_10-k_2025-02-07_0001018724-25-000004.md#L1391)
 
-```text
+```text$
 We completed our most recent servers and networking equipment useful life study in Q4 2024, and are changing the useful lives of a subset of our servers and networking equipment, effective January 1, 2025, from six years to five years . For those assets included in "Property and equipment, net" as of December 31, 2024, whose useful life will change from six years to five years , we anticipate a decrease in 2025 operating income of approximately $ 0.7 billion. We expect to continue to acquire more of these server and networking assets in 2025. In 2024, we also determined, primarily in the fourth quarter, to retire early certain of our servers and networking equipment. We recorded approximatel
 ```
 
@@ -598,7 +598,7 @@ We completed our most recent servers and networking equipment useful life study 
 
 **Q:** How many roles did Alphabet's January 2023 workforce reduction cover?
 
-**Expected:** 12,000
+**Expected:** 12,000$
 
 [GOOGL FY2022, line 1166](../../data/markdown/2022/googl_10-k_2023-02-03_0001652044-23-000016.md#L1166)
 
