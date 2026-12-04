@@ -137,7 +137,7 @@ Create `backend/.dockerignore`:
 ```text
 .env
 .venv
-__pycache__
+**/__pycache__
 .pytest_cache
 .ruff_cache
 tests
@@ -396,6 +396,8 @@ Open your Amplify address and check each one:
 - [ ] Refreshing on `/login` doesn't show a 404. This proves the rewrite rule.
 - [ ] Your chat is still there after logging out and back in.
 - [ ] `curl.exe https://YOUR-BACKEND-ADDRESS/threads` returns 401. This proves the API requires a login.
+- [ ] `curl.exe -I http://YOUR-BACKEND-ADDRESS/health` (plain `http`) either redirects to `https://` or fails to connect. If it returns `200`, traffic can travel unencrypted: add an HTTP→HTTPS redirect on the load balancer's port 80 listener.
+- [ ] In the browser's developer console on the Amplify site, there are no "Content Security Policy" errors after logging in and asking a question.
 
 ## When something goes wrong
 

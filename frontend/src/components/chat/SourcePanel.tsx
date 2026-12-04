@@ -104,15 +104,18 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <a
-            href={source.source_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-foreground"
-          >
-            Open on SEC.gov
-            <ExternalLink className="size-3.5" aria-hidden="true" />
-          </a>
+          {/* Stored URLs aren't trusted: only https links render, never javascript: */}
+          {source.source_url.startsWith('https://') && (
+            <a
+              href={source.source_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-foreground"
+            >
+              Open on SEC.gov
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          )}
           {projectId && (
             <Button variant="outline" className="h-9" disabled={pinned.includes(pinKey)} onClick={pin}>
               {pinned.includes(pinKey) ? <Check aria-hidden="true" /> : <Pin aria-hidden="true" />}

@@ -243,7 +243,7 @@ def test_failed_save_shows_no_answer_text(client, monkeypatch):
     assert [c["type"] for c in chunks] == ["start", "error"]
 
 
-def test_other_users_thread_is_403(client, monkeypatch):
+def test_other_users_thread_is_404(client, monkeypatch):
     use_thread(monkeypatch, BOB_ID)
 
     async def must_not_run(*args):
@@ -252,8 +252,8 @@ def test_other_users_thread_is_403(client, monkeypatch):
     monkeypatch.setattr(chats, "list_messages", must_not_run)
     monkeypatch.setattr(chats, "save_turn", must_not_run)
 
-    assert client.get(f"/threads/{THREAD_ID}/messages").status_code == 403
-    assert client.post("/chat/stream", json=stream_body()).status_code == 403
+    assert client.get(f"/threads/{THREAD_ID}/messages").status_code == 404
+    assert client.post("/chat/stream", json=stream_body()).status_code == 404
 
 
 def test_missing_thread_is_404(client, monkeypatch):

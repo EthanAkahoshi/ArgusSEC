@@ -22,7 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await app.state.engine.dispose()
 
 
-app = FastAPI(title="Document Copilot", lifespan=lifespan)
+# No public API docs: they map every route for anyone who finds the backend.
+app = FastAPI(title="Document Copilot", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,

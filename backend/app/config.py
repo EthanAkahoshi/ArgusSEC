@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     SUPABASE_ANON_KEY: str
     SUPABASE_SERVICE_ROLE_KEY: SecretStr
     # Direct/session connection; Alembic can't run through the transaction pooler.
-    DATABASE_URL: str
+    DATABASE_URL: SecretStr
     # The OpenAI SDK would read this from os.environ; pass settings.OPENAI_API_KEY explicitly instead.
     OPENAI_API_KEY: SecretStr
     OPENAI_CHAT_MODEL: str = "gpt-5.4-mini"
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     @property
     def sqlalchemy_database_url(self) -> str:
         # psycopg 3 driver (installed); SQLAlchemy's default for postgresql:// is psycopg2.
-        return self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+        return self.DATABASE_URL.get_secret_value().replace("postgresql://", "postgresql+psycopg://", 1)
 
 
 settings = Settings()

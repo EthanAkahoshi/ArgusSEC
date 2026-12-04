@@ -25,10 +25,9 @@ OpenAIClient = Annotated[AsyncOpenAI, Depends(get_openai)]
 
 async def owned_thread(db: AsyncClient, thread_id: uuid.UUID, user: CurrentUser) -> chats.Row:
     thread = await chats.get_thread(db, thread_id)
-    if thread is None:
+    # Same 404 for missing and not-yours, so thread ids can't be probed.
+    if thread is None or thread["user_id"] != str(user.id):
         raise HTTPException(404, "Thread not found")
-    if thread["user_id"] != str(user.id):
-        raise HTTPException(403, "This thread belongs to another user")
     return thread
 
 
