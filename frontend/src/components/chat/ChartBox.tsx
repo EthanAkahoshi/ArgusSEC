@@ -37,12 +37,12 @@ export default function ChartBox({ chart, selected, onSelect }: Props) {
             <p className="m-0 text-xs text-muted-foreground">{chart.unit}</p>
           </div>
           <figure className="m-0">
-            <ul className="m-0 flex h-44 list-none items-end gap-1.5 border-b border-border p-0">
+            <ul className="m-0 flex h-44 list-none @[1040px]:h-80 items-end gap-3 border-b border-border p-0">
               {chart.bars.map((bar) => (
                 <li key={`${bar.label}-${bar.citation}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
                   <span className="text-[11px] whitespace-nowrap tabular-nums">{format.format(bar.value)}</span>
                   <div
-                    className={cn('w-full max-w-10 rounded-t-md', bar.citation === selected ? 'bg-primary' : 'bg-primary/70')}
+                    className={cn('w-full max-w-16 rounded-t-md', bar.citation === selected ? 'bg-primary' : 'bg-primary/70')}
                     // 85% at most leaves room for the value label above the tallest column.
                     style={{ height: `${Math.max((bar.value / max) * 85, 1)}%` }}
                     aria-hidden="true"
@@ -53,14 +53,14 @@ export default function ChartBox({ chart, selected, onSelect }: Props) {
                 </li>
               ))}
             </ul>
-            <div className="mt-1.5 flex gap-1.5" aria-hidden="true">
+            <div className="mt-1.5 flex gap-3" aria-hidden="true">
               {chart.bars.map((bar) => (
                 <span key={`${bar.label}-${bar.citation}`} className="min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground">
                   {bar.label}
                 </span>
               ))}
             </div>
-            <div className="mt-1.5 flex gap-1.5">
+            <div className="mt-1.5 flex gap-3">
               {chart.bars.map((bar) => (
                 <div key={`${bar.label}-${bar.citation}`} className="flex min-w-0 flex-1 justify-center">
                   <button

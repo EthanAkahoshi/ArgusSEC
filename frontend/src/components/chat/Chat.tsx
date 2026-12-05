@@ -36,10 +36,10 @@ type Props = {
 
 type Selection = { messageId: string; number: number }
 
-// At 1040px: a 632px reading column, a 32px gap and a 300px chart column, plus padding.
+// From 1040px the page splits: 60% for the chat, a 2rem gap, 40% for the chart.
 // Narrower (or with the source panel open) the chart drops below its answer.
 // Class names are written out in full because Tailwind only finds literal ones.
-const COLUMN = '@[1040px]:w-[632px]'
+const COLUMN = '@[1040px]:w-[calc(60%-2rem)]'
 
 export default function Chat({ threadId, initialMessages, onFinish, project, firstQuestion, onFirstQuestionSent }: Props) {
   const { messages, sendMessage, regenerate, stop, status, error } = useChat<CopilotMessage>({
@@ -102,7 +102,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
           {messages.length === 0 && !firstQuestion ? (
             <EmptyState onAsk={send} />
           ) : (
-            <div className={'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1012px] @[1040px]:[&>*]:max-w-[632px]'}>
+            <div className={'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1600px] @[1040px]:[&>*]:max-w-[calc(60%-2rem)]'}>
               {project && (
                 <Link
                   to={`/projects/${project.id}`}
@@ -132,7 +132,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                       <AssistantMessage message={message} running={busy && message === last} selected={selected} onSelect={select} />
                     </div>
                     {chart && !(busy && message === last) && (
-                      <div className="@[1040px]:w-[300px] @[1040px]:shrink-0">
+                      <div className="@[1040px]:w-[40%] @[1040px]:shrink-0">
                         <ChartBox chart={chart} selected={selected} onSelect={select} />
                       </div>
                     )}
@@ -158,8 +158,8 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
             </div>
           )}
         </div>
-        <div className="mx-auto w-full @[1040px]:max-w-[1012px]">
-          <div className="@[1040px]:w-[680px]">
+        <div className="mx-auto w-full @[1040px]:max-w-[1600px] @[1040px]:px-6 @[1040px]:[&_form]:max-w-none @[1040px]:[&_form]:px-0">
+          <div className={COLUMN}>
             <Composer onSend={send} busy={busy} onStop={handleStop} />
           </div>
         </div>
