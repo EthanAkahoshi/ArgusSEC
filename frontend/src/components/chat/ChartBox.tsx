@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import type { ChartData } from '@/lib/chat-types'
 import { cn } from '@/lib/utils'
 
-const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const full = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
 type Props = { chart: ChartData; selected: number | null; onSelect: (number: number) => void }
 
@@ -13,6 +14,8 @@ type Props = { chart: ChartData; selected: number | null; onSelect: (number: num
 export default function ChartBox({ chart, selected, onSelect }: Props) {
   const [open, setOpen] = useState(false)
   const max = Math.max(...chart.bars.map((bar) => bar.value)) || 1
+  // Full figures don't fit above narrow columns, so many bars get 16.7K-style labels.
+  const format = chart.bars.length > 6 ? compact : full
 
   return (
     <aside aria-label="Visual" className="flex h-fit flex-col gap-3 rounded-xl border border-border bg-card p-4">
@@ -33,33 +36,49 @@ export default function ChartBox({ chart, selected, onSelect }: Props) {
             <p className="m-0 text-sm font-medium">{chart.title}</p>
             <p className="m-0 text-xs text-muted-foreground">{chart.unit}</p>
           </div>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {chart.bars.map((bar) => (
-              <li key={`${bar.label}-${bar.citation}`} className="flex flex-col gap-1">
-                <div className="flex items-baseline justify-between gap-2 text-[13px]">
-                  <span className="truncate">{bar.label}</span>
-                  <span className="flex items-center gap-1 tabular-nums">
-                    {number.format(bar.value)}
-                    <button
-                      type="button"
-                      aria-pressed={bar.citation === selected}
-                      aria-label={`Open source ${bar.citation}`}
-                      onClick={() => onSelect(bar.citation)}
-                      className={cn(
-                        'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded px-1 text-[11px] leading-none font-semibold',
-                        bar.citation === selected ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground hover:bg-[#2C3E52]',
-                      )}
-                    >
-                      {bar.citation}
-                    </button>
+          <figure className="m-0">
+            <ul className="m-0 flex h-44 list-none items-end gap-1.5 border-b border-border p-0">
+              {chart.bars.map((bar) => (
+                <li key={`${bar.label}-${bar.citation}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                  <span className="text-[11px] whitespace-nowrap tabular-nums">{format.format(bar.value)}</span>
+                  <div
+                    className={cn('w-full max-w-10 rounded-t-md', bar.citation === selected ? 'bg-primary' : 'bg-primary/70')}
+                    // 85% at most leaves room for the value label above the tallest column.
+                    style={{ height: `${Math.max((bar.value / max) * 85, 1)}%` }}
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only">
+                    {bar.label}: {full.format(bar.value)} {chart.unit}
                   </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-1.5 flex gap-1.5" aria-hidden="true">
+              {chart.bars.map((bar) => (
+                <span key={`${bar.label}-${bar.citation}`} className="min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground">
+                  {bar.label}
+                </span>
+              ))}
+            </div>
+            <div className="mt-1.5 flex gap-1.5">
+              {chart.bars.map((bar) => (
+                <div key={`${bar.label}-${bar.citation}`} className="flex min-w-0 flex-1 justify-center">
+                  <button
+                    type="button"
+                    aria-pressed={bar.citation === selected}
+                    aria-label={`Open source ${bar.citation} for ${bar.label}`}
+                    onClick={() => onSelect(bar.citation)}
+                    className={cn(
+                      'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded px-1 text-[11px] leading-none font-semibold',
+                      bar.citation === selected ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground hover:bg-[#2C3E52]',
+                    )}
+                  >
+                    {bar.citation}
+                  </button>
                 </div>
-                <div className="h-2.5 rounded-full bg-muted" aria-hidden="true">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${(bar.value / max) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </div>
+          </figure>
           <Button variant="ghost" className="h-8 w-fit px-2 text-muted-foreground" onClick={() => setOpen(false)}>
             Hide chart
           </Button>
