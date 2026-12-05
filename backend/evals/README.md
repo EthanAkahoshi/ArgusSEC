@@ -1,6 +1,6 @@
 # Evaluations: how to run and reproduce
 
-Every number in `RESUME_METRICS.md` and `docs/metrics-summary.md` comes from a file in `evals/runs/`. This page says which command makes each kind of file, what it costs, and how to re-score it. Run everything from `backend/`.
+Every number in `docs/metrics-summary.md` comes from a file in `evals/runs/`. This page says which command makes each kind of file, what it costs, and how to re-score it. Run everything from `backend/`.
 
 ## Rules
 
@@ -42,4 +42,4 @@ Every number in `RESUME_METRICS.md` and `docs/metrics-summary.md` comes from a f
 
 1. Run the command, then commit the run file. Run files are small and are the evidence.
 2. Add an entry to `docs/improvements.md`: what changed, the baseline run, the new run, the split, and what didn't work.
-3. If a headline number changed, update `docs/metrics-summary.md` and `RESUME_METRICS.md`. Only use numbers that a run file reproduces.
+3. If a headline number changed, update `docs/metrics-summary.md`. Only use numbers that a run file reproduces.

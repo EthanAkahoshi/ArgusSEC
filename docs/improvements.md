@@ -541,7 +541,7 @@ Rules for this file:
   - Added the benchmark with a unit test.
   - Added a `questions right every run` line with a 95% Wilson interval to `--summarize`. It reproduced 49/54 and 40/45, which had been computed by hand.
   - Added commit SHA, embedding model, retrieval settings, prompt hash and machine to every run file's meta.
-  - Wrote `docs/metrics-audit.md`, `backend/evals/README.md` and `RESUME_METRICS.md`.
+  - Wrote `docs/metrics-audit.md`, `backend/evals/README.md` and a metrics ledger.
 - **New findings:**
   - Hybrid Recall@1 is 60.8% against 52.6% for vector-only.
   - On the 55 dev question-text queries, BM25-only reaches R@8 0.964 against hybrid's 0.909. That's 3 pairs, inside the intervals. Hybrid still leads at R@1 and MRR.

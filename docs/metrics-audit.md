@@ -7,7 +7,7 @@ What the project measures, what it doesn't, and where each number lives. Status:
 - **Gap:** not measured.
 - **N/A:** not applicable yet, with the reason.
 
-"New" means added on 2026-11-09 by this audit. How to run each one is in `backend/evals/README.md`. The quotable numbers are in `RESUME_METRICS.md`.
+"New" means added on 2026-11-09 by this audit. How to run each one is in `backend/evals/README.md`. The quotable numbers are in `docs/metrics-summary.md`.
 
 ## 1. Retrieval quality
 

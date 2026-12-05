@@ -22,7 +22,7 @@ Measured on questions the system was never tuned on, unless a row says otherwise
 | **Answers containing a figure with no citation** | **12% → 0%** on dev questions, and 4% on both held-out sets |
 | **p95 latency** (dev questions) | **−31%** (10.8s → 7.4s) |
 
-How each number was produced, including its limits, is in [RESUME_METRICS.md](RESUME_METRICS.md) and [docs/metrics-summary.md](docs/metrics-summary.md). Every figure traces back to a run file in [backend/evals/runs/](backend/evals/runs/).
+How each number was produced, including its limits, is in [docs/metrics-summary.md](docs/metrics-summary.md). Every figure traces back to a run file in [backend/evals/runs/](backend/evals/runs/).
 
 ## What makes it different
 

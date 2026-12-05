@@ -41,7 +41,7 @@ What each retrieval component contributes, measured two ways: an offline replay 
 
 - **Re-executed on current code** (`retrieval-20261109-185245`, `evals.bench_retrieval`):
   - The same 849 pairs give hybrid production 842/849 and vector only 761/849, identical to the table above. BM25 only gives 789/849, against 791 above.
-  - The run adds Recall@1–20, nDCG, Precision, Hit rate and latency percentiles. The full table is in `RESUME_METRICS.md`.
+  - The run adds Recall@1–20, nDCG, Precision, Hit rate and latency percentiles. The full table is in that run's results file.
 
 ## 2. Every measured change
 
