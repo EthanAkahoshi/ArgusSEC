@@ -132,7 +132,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                       <AssistantMessage message={message} running={busy && message === last} selected={selected} onSelect={select} />
                     </div>
                     {chart && !(busy && message === last) && (
-                      <div className="@[1040px]:-mt-6 @[1040px]:w-[40%] @[1040px]:shrink-0">
+                      <div className="@[1040px]:-mt-18 @[1040px]:w-[40%] @[1040px]:shrink-0">
                         <ChartBox chart={chart} selected={selected} onSelect={select} />
                       </div>
                     )}

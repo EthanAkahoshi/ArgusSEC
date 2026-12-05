@@ -6,6 +6,8 @@ import type { ChartData } from '@/lib/chat-types'
 import { cn } from '@/lib/utils'
 
 const full = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+// One colour per column, picked to read on the dark card.
+const COLORS = ['#60A5FA', '#34D399', '#FBBF24', '#F472B6', '#A78BFA', '#22D3EE', '#FB923C', '#F87171', '#A3E635', '#E879F9', '#2DD4BF', '#FACC15']
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
 type Props = { chart: ChartData; selected: number | null; onSelect: (number: number) => void }
@@ -37,14 +39,21 @@ export default function ChartBox({ chart, selected, onSelect }: Props) {
             <p className="m-0 text-xs text-muted-foreground">{chart.unit}</p>
           </div>
           <figure className="m-0">
-            <ul className="m-0 flex h-44 list-none @[1040px]:h-80 items-end gap-3 border-b border-border p-0">
-              {chart.bars.map((bar) => (
+            <ul
+              className="m-0 flex h-44 list-none items-end gap-3 border-b border-border p-0 @[1040px]:h-80"
+              // Faint gridlines at each quarter of the height.
+              style={{ backgroundImage: 'linear-gradient(to top, var(--border) 1px, transparent 1px)', backgroundSize: '100% 25%' }}
+            >
+              {chart.bars.map((bar, i) => (
                 <li key={`${bar.label}-${bar.citation}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
                   <span className="text-[11px] whitespace-nowrap tabular-nums">{format.format(bar.value)}</span>
                   <div
-                    className={cn('w-full max-w-16 rounded-t-md', bar.citation === selected ? 'bg-primary' : 'bg-primary/70')}
+                    className={cn('w-full max-w-16 rounded-t-md transition-opacity', selected !== null && bar.citation !== selected && 'opacity-40')}
                     // 85% at most leaves room for the value label above the tallest column.
-                    style={{ height: `${Math.max((bar.value / max) * 85, 1)}%` }}
+                    style={{
+                      height: `${Math.max((bar.value / max) * 85, 1)}%`,
+                      background: `linear-gradient(to top, ${COLORS[i % COLORS.length]}99, ${COLORS[i % COLORS.length]})`,
+                    }}
                     aria-hidden="true"
                   />
                   <span className="sr-only">
@@ -54,8 +63,12 @@ export default function ChartBox({ chart, selected, onSelect }: Props) {
               ))}
             </ul>
             <div className="mt-1.5 flex gap-3" aria-hidden="true">
-              {chart.bars.map((bar) => (
-                <span key={`${bar.label}-${bar.citation}`} className="min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground">
+              {chart.bars.map((bar, i) => (
+                <span
+                  key={`${bar.label}-${bar.citation}`}
+                  className="min-w-0 flex-1 truncate text-center text-[11px] font-medium"
+                  style={{ color: COLORS[i % COLORS.length] }}
+                >
                   {bar.label}
                 </span>
               ))}
