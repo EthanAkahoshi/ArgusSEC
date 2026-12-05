@@ -10,7 +10,7 @@ api.env
 id_rsa*
 id_ed25519*
 
-# Interview-prep notes: kept locally, not published
+# Interview-prep and handoff notes: kept locally, not published
 /docs/recruiter-notes.md
 /docs/resume-bullets.md
 
@@ -59,3 +59,5 @@ logs/
 # Query-embedding cache for evals/bench_retrieval.py
 /backend/evals/runs/embeddings.pkl
 /backend/.coverage
+/docs/handoff.md
+/docs/handoff-bm25.md
