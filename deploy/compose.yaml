@@ -1,0 +1,28 @@
+# Runs on the EC2 server from /opt/document-copilot (docs/deploy-ec2.md).
+services:
+  api:
+    image: document-copilot-api:current
+    # api.env, not .env: Compose reads .env itself for ${...} substitution, and the secrets don't belong there.
+    env_file: api.env
+    restart: unless-stopped
+    # No ports: the backend is reachable only through Caddy, never directly on 8000.
+
+  caddy:
+    image: caddy:2.10.2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./www:/srv/www:ro
+      # Certificates live here; losing them would mean re-issuing on every restart.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:

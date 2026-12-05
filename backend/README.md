@@ -26,12 +26,12 @@ uv --version
 If you get `uv : The term 'uv' is not recognized`, uv is installed but not on your `PATH` (the list of folders Windows searches for programs). Either restart VS Code (so it picks up the new PATH), or fix it for the current terminal:
 
 ```powershell
-$env:Path = "C:\Users\Akahoshi\.local\bin;$env:Path"
+$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
 ```
 
 ```bash
 # Git Bash equivalent
-export PATH="/c/Users/Akahoshi/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ---

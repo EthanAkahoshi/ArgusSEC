@@ -1,5 +1,7 @@
 # Deploying to AWS
 
+> **Current plan (2026-12-05):** [deploy-ec2.md](deploy-ec2.md), a single EC2 server, invite-only. This ECS + Amplify guide is kept as the alternative.
+
 A step-by-step guide to putting Document Copilot on AWS for the first time. It assumes you have never deployed anything to the cloud. Work through it in order, because later steps use values from earlier ones.
 
 Commands are for **PowerShell**, run from the repo root. Allow an afternoon. Checked against AWS docs on 2026-11-04, but nothing here has been run yet, and consoles change, so button names may differ slightly.
