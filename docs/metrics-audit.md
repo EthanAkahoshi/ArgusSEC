@@ -85,7 +85,7 @@ What the project measures, what it doesn't, and where each number lives. Status:
 ## Gaps worth closing, in order of resume value
 
 1. **A new held-out set run on the current code.** The current BM25 system has no held-out score of its own. This is paid, about 45 questions × 3 runs.
-2. **A naive-RAG baseline on held-out questions** (vector-only top-k, no validator). The recruiter review (`resume-bullets.md` §1) calls this the single best addition. Closed-book exists only for FinanceBench.
+2. **A naive-RAG baseline on held-out questions** (vector-only top-k, no validator). An outside review called this the single best addition. Closed-book exists only for FinanceBench.
 3. **Re-grade citation support on current code**, with the same sampler and blind grader (entry 14 method). Free to build; grading is the cost.
 4. **Deploy, then add CI** (pytest + build on push). That unlocks CI rate, build/deploy time and uptime. All four are N/A until then.
 5. **Tag gold questions with table / multi-year / calculation** so accuracy can be broken down by those categories.

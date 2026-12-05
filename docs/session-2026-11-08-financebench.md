@@ -95,7 +95,6 @@ What we did today, where everything stands, and how to pick up tomorrow. The mea
 
 - **Committed today:** 984a636, 26bc334, 556b2fb, 9b5650f, f760b66, 3fd0362, 61e917d, plus the prompt edits and these notes.
 - **The three prompt edits are committed but not dev-tested.** To undo them, revert that commit (`git log -- backend/app/assistant/instructions.md`).
-- **`docs/resume-bullets.md`** has your own uncommitted change, which I haven't touched.
 - **Not in git:** `data/financebench/` (PDFs, questions, converted chunks, embeddings). The repo names no license, so it's gitignored.
 
 ## Open questions for you
