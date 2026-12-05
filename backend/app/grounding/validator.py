@@ -9,7 +9,7 @@ from difflib import SequenceMatcher
 from itertools import permutations
 from typing import NamedTuple
 
-from app.assistant.outputs import Citation, DraftAnswer, GroundedAnswer
+from app.assistant.outputs import Chart, Citation, DraftAnswer, GroundedAnswer
 from app.retrieval.queries import SourcePassage
 
 MARKER = re.compile(r"\[(\d+)\]")
@@ -480,6 +480,27 @@ def without_sentences(answer: str, figures: frozenset[str]) -> str:
     return "\n".join(lines) or NEUTRAL_REFUSAL
 
 
+MAX_CHART_BARS = 12
+
+
+def checked_chart(chart: Chart | None, citations: list[Citation]) -> Chart | None:
+    """The chart if every bar's value is written in the quote it cites, else None.
+
+    A chart is optional, so a bad one is dropped instead of failing an answer that is otherwise sound.
+    """
+    if chart is None or not 2 <= len(chart.bars) <= MAX_CHART_BARS:
+        return None
+    quotes = {citation.number: citation.quote for citation in citations}
+    for bar in chart.bars:
+        quote = quotes.get(bar.citation)
+        if quote is None or bar.value < 0:
+            return None
+        written = {float(n.replace(",", "")) for n in ANY_NUMBER.findall(quote)}
+        if not any(math.isclose(bar.value, value) for value in written):
+            return None
+    return chart
+
+
 def validate(
     draft: DraftAnswer, ledger: dict[uuid.UUID, SourcePassage], searches_run: int
 ) -> GroundedAnswer:
@@ -525,5 +546,6 @@ def validate(
         answer=draft.answer,
         citations=citations,
         insufficient_evidence=draft.insufficient_evidence,
+        chart=checked_chart(draft.chart, kept),
         cited_passages=list({passage.chunk_id: passage for passage in passages}.values()),
     )

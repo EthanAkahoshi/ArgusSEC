@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import AssistantMessage from '@/components/chat/AssistantMessage'
+import ChartBox from '@/components/chat/ChartBox'
 import Composer from '@/components/chat/Composer'
 import EmptyState from '@/components/chat/EmptyState'
 import Notice from '@/components/chat/Notice'
@@ -34,6 +35,11 @@ type Props = {
 }
 
 type Selection = { messageId: string; number: number }
+
+// At 1040px: a 632px reading column, a 32px gap and a 300px chart column, plus padding.
+// Narrower (or with the source panel open) the chart drops below its answer.
+// Class names are written out in full because Tailwind only finds literal ones.
+const COLUMN = '@[1040px]:w-[632px]'
 
 export default function Chat({ threadId, initialMessages, onFinish, project, firstQuestion, onFirstQuestionSent }: Props) {
   const { messages, sendMessage, regenerate, stop, status, error } = useChat<CopilotMessage>({
@@ -91,12 +97,12 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
 
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className={cn('flex min-w-0 flex-col', panelOpen ? 'flex-[0_1_680px] max-[1100px]:flex-1' : 'flex-1')}>
+      <div className={cn('@container flex min-w-0 flex-col', panelOpen ? 'flex-[0_1_680px] max-[1100px]:flex-1' : 'flex-1')}>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {messages.length === 0 && !firstQuestion ? (
             <EmptyState onAsk={send} />
           ) : (
-            <div className="mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8">
+            <div className={'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1012px] @[1040px]:[&>*]:max-w-[632px]'}>
               {project && (
                 <Link
                   to={`/projects/${project.id}`}
@@ -106,21 +112,33 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                   {project.name}
                 </Link>
               )}
-              {messages.map((message) =>
-                message.role === 'user' ? (
-                  <div key={message.id} className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">
-                    {messageText(message)}
-                  </div>
-                ) : (
-                  <AssistantMessage
+              {messages.map((message) => {
+                if (message.role === 'user') {
+                  return (
+                    <div key={message.id} className={cn('flex flex-col', COLUMN)}>
+                      <div className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">{messageText(message)}</div>
+                    </div>
+                  )
+                }
+                const chart = citationData(message)?.chart
+                const selected = selection?.messageId === message.id ? selection.number : null
+                const select = (number: number) => setSelection({ messageId: message.id, number })
+                return (
+                  <div
                     key={message.id}
-                    message={message}
-                    running={busy && message === last}
-                    selected={selection?.messageId === message.id ? selection.number : null}
-                    onSelect={(number) => setSelection({ messageId: message.id, number })}
-                  />
-                ),
-              )}
+                    className="flex flex-col gap-4 @[1040px]:max-w-none! @[1040px]:flex-row @[1040px]:items-start @[1040px]:gap-8"
+                  >
+                    <div className={cn('flex min-w-0 flex-col gap-4', COLUMN)}>
+                      <AssistantMessage message={message} running={busy && message === last} selected={selected} onSelect={select} />
+                    </div>
+                    {chart && !(busy && message === last) && (
+                      <div className="@[1040px]:w-[300px] @[1040px]:shrink-0">
+                        <ChartBox chart={chart} selected={selected} onSelect={select} />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
               {busy && last?.role === 'user' && <StatusTimeline rows={[]} running summary="" />}
               {failure && (
                 <Notice tone={failure.tone} title={failure.title} body={failure.body}>
@@ -140,7 +158,11 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
             </div>
           )}
         </div>
-        <Composer onSend={send} busy={busy} onStop={handleStop} />
+        <div className="mx-auto w-full @[1040px]:max-w-[1012px]">
+          <div className="@[1040px]:w-[680px]">
+            <Composer onSend={send} busy={busy} onStop={handleStop} />
+          </div>
+        </div>
       </div>
       {panelOpen && (
         <SourcePanel

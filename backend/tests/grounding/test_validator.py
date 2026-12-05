@@ -703,3 +703,38 @@ def test_a_constant_outside_the_free_set_is_still_a_stray_input():
     draft, ledger = calculating("Turnover was 1.88x [1].", ["6,489 / ((253 + 282) / 13)"], TURNOVER)
     assert "uses 13, which no quote you cite states" in problems(draft, ledger)
 
+
+
+def chart_draft(source: SourcePassage, *bars: tuple[str, float, int]) -> DraftAnswer:
+    from app.assistant.outputs import Chart, ChartBar
+
+    chart = Chart(title="Segment income", unit="$ millions", bars=[ChartBar(label=l, value=v, citation=c) for l, v, c in bars])
+    return draft_citing(source, answer="North America income was $14,877 and $24,967 million [1].", chart=chart)
+
+
+def test_chart_kept_when_every_bar_is_written_in_its_quote():
+    source = passage()
+    result = validate(chart_draft(source, ("2023", 14877, 1), ("2024", 24967, 1)), ledger_of(source), 1)
+    assert result.chart is not None
+    assert [bar.value for bar in result.chart.bars] == [14877, 24967]
+
+
+@pytest.mark.parametrize(
+    "bars",
+    [
+        [("2023", 14877, 1), ("2024", 10090, 1)],  # a calculated change, not in the quote
+        [("2023", 14877, 1), ("2024", 24967, 2)],  # cites a quote the answer doesn't have
+        [("2023", 14877, 1)],  # one bar compares nothing
+        [("2023", -14877, 1), ("2024", 24967, 1)],  # negative bars aren't drawn
+    ],
+)
+def test_chart_dropped_but_answer_kept_when_a_bar_is_not_traceable(bars):
+    source = passage()
+    result = validate(chart_draft(source, *bars), ledger_of(source), 1)
+    assert result.chart is None
+    assert result.answer.startswith("North America")
+
+
+def test_answer_without_chart_has_none():
+    source = passage()
+    assert validate(draft_citing(source), ledger_of(source), 1).chart is None

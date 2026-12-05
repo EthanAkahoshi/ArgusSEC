@@ -15,14 +15,21 @@ export type Source = {
 
 export type Citation = { number: number; chunk_id: string; quote: string; source: Source }
 
-export type StatusRow = { label: string; state: 'active' | 'done' }
+export type ChartData = {
+  title: string
+  unit: string
+  bars: { label: string; value: number; citation: number }[]
+}
+
+export type StatusRow ={ label: string; state: 'active' | 'done' }
 
 export type FailureReason = 'grounding' | 'limit' | 'upstream'
 
 export type CopilotMessage = UIMessage<
   unknown,
   {
-    citations: { insufficient_evidence: boolean; citations: Citation[] }
+    // chart is absent on answers saved before charts existed.
+    citations: { insufficient_evidence: boolean; citations: Citation[]; chart?: ChartData | null }
     status: StatusRow
     failure: { reason: FailureReason }
   }

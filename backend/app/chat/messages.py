@@ -57,5 +57,6 @@ def citations_part(result: GroundedAnswer) -> dict[str, Any]:
         "data": {
             "insufficient_evidence": result.insufficient_evidence,
             "citations": citation_records(result),
+            "chart": result.chart.model_dump() if result.chart else None,
         },
     }
