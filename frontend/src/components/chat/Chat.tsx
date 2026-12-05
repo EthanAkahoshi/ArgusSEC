@@ -9,11 +9,13 @@ import ChartBox from '@/components/chat/ChartBox'
 import Composer from '@/components/chat/Composer'
 import EmptyState from '@/components/chat/EmptyState'
 import Notice from '@/components/chat/Notice'
+import SavedFigures from '@/components/chat/SavedFigures'
 import SourcePanel from '@/components/chat/SourcePanel'
+import SourcesCard from '@/components/chat/SourcesCard'
 import StatusTimeline from '@/components/chat/StatusTimeline'
 import { Button } from '@/components/ui/button'
-import type { Project } from '@/lib/api'
-import { citationData, type CopilotMessage, failureReason, messageText } from '@/lib/chat-types'
+import { api, type Pin, type Project } from '@/lib/api'
+import { type Citation, citationData, type CopilotMessage, failureReason, messageText } from '@/lib/chat-types'
 import { env } from '@/lib/env'
 import { failureNotice } from '@/lib/failures'
 import { authHeaders } from '@/lib/http'
@@ -50,6 +52,8 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   })
   const [stopped, setStopped] = useState(false)
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [pins, setPins] = useState<Pin[]>([])
+  const projectId = project?.id ?? null
   const bottomRef = useRef<HTMLDivElement>(null)
   const busy = status === 'submitted' || status === 'streaming'
   const last = messages.at(-1)
@@ -80,6 +84,24 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   // Leaving a thread mid-run cancels it, and the backend then saves nothing.
   useEffect(() => () => void stop(), [stop])
 
+  // The saved card is a convenience, so a failed load just shows it empty.
+  useEffect(() => {
+    if (projectId) api.listPins(projectId).then(setPins, () => setPins([]))
+  }, [projectId])
+
+  function savePin(pin: Pin) {
+    setPins((current) => (current.some((saved) => saved.id === pin.id) ? current : [pin, ...current]))
+  }
+
+  function isPinned(citation: Citation | undefined) {
+    return !!citation && pins.some((pin) => pin.chunk_id === citation.chunk_id && pin.quote === citation.quote)
+  }
+
+  async function pinCitation(citation: Citation | undefined) {
+    if (!projectId || !citation) return
+    savePin(await api.createPin(projectId, { chunkId: citation.chunk_id, quote: citation.quote, threadId }))
+  }
+
   function retry() {
     setStopped(false)
     regenerate()
@@ -93,6 +115,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   const selectedMessage = messages.find((message) => message.id === selection?.messageId)
   const selectedCitations = selectedMessage ? (citationData(selectedMessage)?.citations ?? []) : []
   const failure = status === 'error' && error ? failureNotice(error, failureReason(last)) : null
+  const lastAnswer = messages.findLast((message) => message.role === 'assistant')
   const panelOpen = selection !== null && selectedCitations.some((citation) => citation.number === selection.number)
 
   return (
@@ -120,7 +143,11 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                     </div>
                   )
                 }
+                const citations = citationData(message)?.citations ?? []
                 const chart = citationData(message)?.chart
+                const running = busy && message === last
+                const saved = project && message === lastAnswer
+                const byNumber = (number: number) => citations.find((citation) => citation.number === number)
                 const selected = selection?.messageId === message.id ? selection.number : null
                 const select = (number: number) => setSelection({ messageId: message.id, number })
                 return (
@@ -129,11 +156,29 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                     className="flex flex-col gap-4 @[1040px]:max-w-none! @[1040px]:flex-row @[1040px]:items-start @[1040px]:gap-8"
                   >
                     <div className={cn('flex min-w-0 flex-col gap-4', COLUMN)}>
-                      <AssistantMessage message={message} running={busy && message === last} selected={selected} onSelect={select} />
+                      <AssistantMessage message={message} running={running} selected={selected} onSelect={select} />
                     </div>
-                    {chart && !(busy && message === last) && (
-                      <div className="@[1040px]:-mt-18 @[1040px]:w-[40%] @[1040px]:shrink-0">
-                        <ChartBox chart={chart} selected={selected} onSelect={select} />
+                    {!running && (chart || citations.length > 0 || saved) && (
+                      <div className="flex flex-col gap-4 @[1040px]:-mt-18 @[1040px]:w-[40%] @[1040px]:shrink-0">
+                        {chart && (
+                          <ChartBox
+                            chart={chart}
+                            selected={selected}
+                            onSelect={select}
+                            pin={projectId ? { isPinned: (number) => isPinned(byNumber(number)), onPin: (number) => pinCitation(byNumber(number)) } : undefined}
+                          />
+                        )}
+                        {/* Wide screens only: on a phone these would push the next question far down. */}
+                        {citations.length > 0 && (
+                          <div className="hidden @[1040px]:block">
+                            <SourcesCard citations={citations} selected={selected} onSelect={select} />
+                          </div>
+                        )}
+                        {saved && (
+                          <div className="hidden @[1040px]:block">
+                            <SavedFigures project={project} pins={pins} />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -171,7 +216,8 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
           onSelect={(number) => setSelection({ ...selection, number })}
           onClose={() => setSelection(null)}
           threadId={threadId}
-          projectId={project?.id ?? null}
+          projectId={projectId}
+          onPinned={savePin}
         />
       )}
     </div>

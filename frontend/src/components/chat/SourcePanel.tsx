@@ -3,7 +3,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import Excerpt from '@/components/chat/Excerpt'
 import { Button } from '@/components/ui/button'
-import { api } from '@/lib/api'
+import { api, type Pin as SavedPin } from '@/lib/api'
 import type { Citation } from '@/lib/chat-types'
 
 const FILED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -15,9 +15,10 @@ type Props = {
   onClose: () => void
   threadId: string
   projectId: string | null
+  onPinned: (pin: SavedPin) => void
 }
 
-export default function SourcePanel({ citations, number, onSelect, onClose, threadId, projectId }: Props) {
+export default function SourcePanel({ citations, number, onSelect, onClose, threadId, projectId, onPinned }: Props) {
   const [pinned, setPinned] = useState<string[]>([])
   const [pinError, setPinError] = useState<string | null>(null)
   const index = citations.findIndex((citation) => citation.number === number)
@@ -48,7 +49,7 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
     if (!projectId) return
     setPinError(null)
     try {
-      await api.createPin(projectId, { chunkId: citation.chunk_id, quote: citation.quote, threadId })
+      onPinned(await api.createPin(projectId, { chunkId: citation.chunk_id, quote: citation.quote, threadId }))
       setPinned((current) => [...current, pinKey])
     } catch {
       setPinError("Couldn't pin this passage. Try again.")

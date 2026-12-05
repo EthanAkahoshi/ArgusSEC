@@ -1,4 +1,4 @@
-import { BarChart3 } from 'lucide-react'
+import { BarChart3, Check, Pin } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -10,11 +10,29 @@ const full = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const COLORS = ['#60A5FA', '#34D399', '#FBBF24', '#F472B6', '#A78BFA', '#22D3EE', '#FB923C', '#F87171', '#A3E635', '#E879F9', '#2DD4BF', '#FACC15']
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
-type Props = { chart: ChartData; selected: number | null; onSelect: (number: number) => void }
+type Props = {
+  chart: ChartData
+  selected: number | null
+  onSelect: (number: number) => void
+  // Absent outside a project, where there is nowhere to pin to.
+  pin?: { isPinned: (citation: number) => boolean; onPin: (citation: number) => Promise<void> }
+}
 
 // Offered, not shown: the answer stays the main thing, and the chart is one click away.
-export default function ChartBox({ chart, selected, onSelect }: Props) {
+export default function ChartBox({ chart, selected, onSelect, pin }: Props) {
   const [open, setOpen] = useState(false)
+  const [pinError, setPinError] = useState(false)
+  const selectedBar = chart.bars.find((bar) => bar.citation === selected)
+
+  async function pinSelected(citation: number) {
+    setPinError(false)
+    try {
+      await pin?.onPin(citation)
+    } catch {
+      setPinError(true)
+    }
+  }
+
   const max = Math.max(...chart.bars.map((bar) => bar.value)) || 1
   // Full figures don't fit above narrow columns, so many bars get 16.7K-style labels.
   const format = chart.bars.length > 6 ? compact : full
@@ -92,6 +110,25 @@ export default function ChartBox({ chart, selected, onSelect }: Props) {
               ))}
             </div>
           </figure>
+          {pin &&
+            (selectedBar ? (
+              <Button
+                variant="outline"
+                className="h-9 w-fit"
+                disabled={pin.isPinned(selectedBar.citation)}
+                onClick={() => pinSelected(selectedBar.citation)}
+              >
+                {pin.isPinned(selectedBar.citation) ? <Check aria-hidden="true" /> : <Pin aria-hidden="true" />}
+                {pin.isPinned(selectedBar.citation) ? `${selectedBar.label} pinned` : `Pin ${selectedBar.label} to project`}
+              </Button>
+            ) : (
+              <p className="m-0 text-xs text-muted-foreground">Click a column's number to open its source and pin it.</p>
+            ))}
+          {pinError && (
+            <p role="alert" className="m-0 text-xs text-muted-foreground">
+              Couldn't pin this figure. Try again.
+            </p>
+          )}
           <Button variant="ghost" className="h-8 w-fit px-2 text-muted-foreground" onClick={() => setOpen(false)}>
             Hide chart
           </Button>
