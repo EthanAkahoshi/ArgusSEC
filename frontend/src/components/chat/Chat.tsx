@@ -38,9 +38,10 @@ type Props = {
 
 type Selection = { messageId: string; number: number }
 
-// From 1040px the page splits: 60% for the chat, a 2rem gap, 40% for the chart.
-// Narrower (or with the source panel open) the chart drops below its answer.
-// Class names are written out in full because Tailwind only finds literal ones.
+// The chat is a centred 680px column. From 1040px an answer with a chart splits: 60% for its text,
+// a 2rem gap, 40% for the chart. From 1280px an answer without one keeps its text centred and puts
+// its sources in the free space to the right. Narrower (or with the source panel open) the chart
+// drops below its answer. Class names are written out in full because Tailwind only finds literal ones.
 const COLUMN = '@[1040px]:w-[calc(60%-2rem)]'
 
 export default function Chat({ threadId, initialMessages, onFinish, project, firstQuestion, onFirstQuestionSent }: Props) {
@@ -125,7 +126,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
           {messages.length === 0 && !firstQuestion ? (
             <EmptyState onAsk={send} />
           ) : (
-            <div className={'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1600px] @[1040px]:[&>*]:max-w-[calc(60%-2rem)]'}>
+            <div className={'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1600px] @[1040px]:[&>*]:w-full @[1040px]:[&>*]:max-w-[680px] @[1040px]:[&>*]:self-center'}>
               {project && (
                 <Link
                   to={`/projects/${project.id}`}
@@ -138,7 +139,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
               {messages.map((message) => {
                 if (message.role === 'user') {
                   return (
-                    <div key={message.id} className={cn('flex flex-col', COLUMN)}>
+                    <div key={message.id} className="flex flex-col">
                       <div className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">{messageText(message)}</div>
                     </div>
                   )
@@ -150,6 +151,26 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                 const byNumber = (number: number) => citations.find((citation) => citation.number === number)
                 const selected = selection?.messageId === message.id ? selection.number : null
                 const select = (number: number) => setSelection({ messageId: message.id, number })
+                const side = !running && (citations.length > 0 || saved) && (
+                  <>
+                    {/* Wide screens only: on a phone these would push the next question far down. */}
+                    {citations.length > 0 && <SourcesCard citations={citations} selected={selected} onSelect={select} />}
+                    {saved && <SavedFigures project={project} pins={pins} />}
+                  </>
+                )
+                if (!chart) {
+                  return (
+                    <div
+                      key={message.id}
+                      className="flex flex-col @[1280px]:grid @[1280px]:max-w-none! @[1280px]:grid-cols-[1fr_minmax(0,680px)_1fr] @[1280px]:items-start @[1280px]:gap-8"
+                    >
+                      <div className="flex min-w-0 flex-col gap-4 @[1280px]:col-start-2">
+                        <AssistantMessage message={message} running={running} selected={selected} onSelect={select} />
+                      </div>
+                      {side && <div className="hidden min-w-0 flex-col gap-4 @[1280px]:flex">{side}</div>}
+                    </div>
+                  )
+                }
                 return (
                   <div
                     key={message.id}
@@ -203,11 +224,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
             </div>
           )}
         </div>
-        <div className="mx-auto w-full @[1040px]:max-w-[1600px] @[1040px]:px-6 @[1040px]:[&_form]:max-w-none @[1040px]:[&_form]:px-0">
-          <div className={COLUMN}>
-            <Composer onSend={send} busy={busy} onStop={handleStop} />
-          </div>
-        </div>
+        <Composer onSend={send} busy={busy} onStop={handleStop} />
       </div>
       {panelOpen && (
         <SourcePanel
