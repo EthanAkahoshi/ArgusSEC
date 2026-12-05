@@ -8,6 +8,9 @@ Ask *"How did Microsoft's cloud revenue change from 2022 to 2024?"* and it searc
 
 **Stack:** Python · FastAPI · PydanticAI · React · TypeScript · PostgreSQL (pgvector + full-text search) · Supabase · OpenAI · Docker · AWS EC2
 
+![An answer comparing risk factors across five companies, with numbered citations; the source panel shows the quoted sentence highlighted in Apple's FY2025 10-K](docs/images/answer-with-sources.png)
+*Each numbered chip is a citation. Clicking one opens the filing with the quoted text highlighted in context.*
+
 ---
 
 ## Results
@@ -46,6 +49,12 @@ The agent gets a specific reason and retries. If it still can't produce a verifi
 - **Rejected changes are recorded too.** For example, a retrieval tweak that looked better offline was dropped after a full run showed 3 fewer correct answers and 46% slower p95.
 
 The full log of iterations, including the ones that failed, is in [docs/improvements.md](docs/improvements.md).
+
+## Screenshots
+
+| Start screen | Projects with notes and pinned passages |
+|---|---|
+| ![Start screen with suggested questions and the covered filings](docs/images/home.png) | ![A project page with notes, its chats, and a pinned passage from Apple's 10-K](docs/images/project.png) |
 
 ## How it works
 
