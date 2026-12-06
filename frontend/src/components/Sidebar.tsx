@@ -25,7 +25,7 @@ export default function Sidebar({ threads, projects, projectsAvailable, onNewPro
     <aside className="flex w-64 shrink-0 flex-col gap-4 border-r bg-sidebar px-3 py-4">
       <div className="px-2 py-1">
         <p className="m-0 font-semibold tracking-tight">Document Copilot</p>
-        <p className="m-0 text-[13px] text-muted-foreground">Driftwood Capital</p>
+        <p className="m-0 text-[13px] text-muted-foreground">ArgusSEC</p>
       </div>
       <Link
         to="/"
