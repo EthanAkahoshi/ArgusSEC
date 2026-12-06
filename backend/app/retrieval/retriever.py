@@ -39,20 +39,21 @@ async def hybrid_ids(
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
     candidate_k: int = CANDIDATE_K,
+    user_id: uuid.UUID | None = None,
 ) -> tuple[list[uuid.UUID], list[uuid.UUID]]:
-    """Semantic and keyword rankings, run concurrently on separate connections."""
+    """Semantic and keyword rankings over what user_id can see, run concurrently on separate connections."""
 
     async def semantic() -> list[uuid.UUID]:
         embedding = await embed_query(openai, query)
         async with engine.connect() as connection:
             return await semantic_search(
-                connection, embedding, candidate_k, tickers, fiscal_years
+                connection, embedding, candidate_k, tickers, fiscal_years, user_id
             )
 
     async def keyword() -> list[uuid.UUID]:
         async with engine.connect() as connection:
             return await keyword_search(
-                connection, query, candidate_k, tickers, fiscal_years
+                connection, query, candidate_k, tickers, fiscal_years, user_id
             )
 
     return await asyncio.gather(semantic(), keyword())
@@ -92,23 +93,30 @@ async def search(
     fiscal_years: list[int] | None = None,
     k: int = 8,
     earlier_years: list[int] | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> list[SourcePassage]:
+    """The best passages from the shared filings and user_id's own; None searches only the shared."""
     searched = sorted({*(fiscal_years or []), *(earlier_years or [])}) or None
     semantic_ids, keyword_ids = await hybrid_ids(
-        engine, openai, query, tickers, searched
+        engine, openai, query, tickers, searched, user_id=user_id
     )
     fused = [
         chunk_id for chunk_id, _ in reciprocal_rank_fusion([semantic_ids, keyword_ids])
     ]
     multi_year = len(searched or []) > 1
     async with engine.connect() as connection:
-        passages = await fetch_passages(connection, fused if multi_year else fused[:k])
+        passages = await fetch_passages(connection, fused if multi_year else fused[:k], user_id)
     extra = EARLIER_SLOTS * len(set(earlier_years or []) - set(fiscal_years or []))
     return balanced(passages, fiscal_years, k, extra) if multi_year else passages
 
 
 async def neighbors(
-    engine: AsyncEngine, chunk_id: uuid.UUID, before: int = 1, after: int = 1
+    engine: AsyncEngine,
+    chunk_id: uuid.UUID,
+    before: int = 1,
+    after: int = 1,
+    user_id: uuid.UUID | None = None,
 ) -> list[SourcePassage]:
+    """Empty, as for an unknown id, when the chunk is in a filing user_id can't see."""
     async with engine.connect() as connection:
-        return await fetch_neighbors(connection, chunk_id, before, after)
+        return await fetch_neighbors(connection, chunk_id, before, after, user_id)

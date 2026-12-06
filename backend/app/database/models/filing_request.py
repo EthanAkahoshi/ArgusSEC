@@ -11,14 +11,15 @@ ACTIVE = "status in ('queued', 'running')"
 
 
 class FilingRequest(Base):
-    """A user's request to add one 10-K to the shared corpus, and how its ingest went."""
+    """A user's request to add one 10-K to their own filings, and how its ingest went."""
 
     __tablename__ = "filing_requests"
     __table_args__ = (
         CheckConstraint(f"status in {STATUSES}", name="filing_requests_status"),
-        # One ingest per filing at a time, even if two requests race past the API's check.
+        # One ingest per user and filing at a time, even if two requests race past the API's check.
         Index(
             "filing_requests_one_active",
+            "requested_by",
             "ticker",
             "fiscal_year",
             unique=True,

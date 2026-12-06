@@ -59,7 +59,7 @@ async def chat_stream(
     if question.role != "user" or not message_text(question).strip():
         raise HTTPException(422, "The last message must be a non-empty user message")
     return StreamingResponse(
-        stream_turn(engine, openai, thread, question, request.is_disconnected),
+        stream_turn(engine, openai, thread, question, request.is_disconnected, user.id),
         media_type="text/event-stream",
         headers=UI_MESSAGE_STREAM_HEADERS,
     )

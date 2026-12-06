@@ -1,5 +1,6 @@
 import itertools
 import uuid
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,8 +8,11 @@ from postgrest import APIError
 
 from app.auth.dependencies import CurrentUser, get_current_user
 from app.database import projects
+from app.database.engine import get_engine
 from app.database.supabase import get_db
 from app.main import app
+from app.retrieval import retriever
+from app.retrieval.queries import SourcePassage
 
 ALICE = CurrentUser(id=uuid.uuid4(), email="alice@example.com")
 BOB = CurrentUser(id=uuid.uuid4(), email="bob@example.com")
@@ -95,15 +99,30 @@ def db():
 
 
 @pytest.fixture
-def chunk(db):
+def chunk(db, monkeypatch):
+    """A shared chunk; set its "owner" to make it someone's private filing."""
     row = {
         "id": str(uuid.uuid4()),
         "content": f"| AWS | | |\n{QUOTE} Other text.",
         "page": 67,
         "section": "Item 8.",
-        "source_documents": {"ticker": "AMZN", "form": "10-K", "fiscal_year": 2024},
+        "owner": None,
     }
     db.tables["document_chunks"] = [row]
+
+    async def neighbors(engine, chunk_id, before, after, user_id):
+        # As visible_to does in SQL: shared chunks, and private ones only for their owner.
+        return [
+            SourcePassage(
+                chunk_id=r["id"], document_id=uuid.uuid4(), chunk_index=0, ticker="AMZN", fiscal_year=2024,
+                form="10-K", filing_date=date(2025, 2, 7), section=r["section"], page=r["page"],
+                source_url="https://www.sec.gov/x.htm", content=r["content"],
+            )
+            for r in db.tables["document_chunks"]
+            if r["id"] == str(chunk_id) and r["owner"] in (None, user_id)
+        ]
+
+    monkeypatch.setattr(retriever, "neighbors", neighbors)
     return row
 
 
@@ -111,6 +130,7 @@ def chunk(db):
 def client(db):
     app.dependency_overrides[get_current_user] = lambda: ALICE
     app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_engine] = lambda: None
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -261,6 +281,17 @@ def test_pin_rejects_unknown_chunk_and_invented_quote(client, chunk):
     assert client.post(url, json=pin_body(chunk, "  ")).status_code == 422
     assert client.post(url, json=pin_body(chunk, "x" * 2_001)).status_code == 422
     assert client.get(url).json() == []
+
+
+def test_pin_from_another_users_private_filing_fails_like_an_unknown_chunk(client, chunk):
+    url = f"/projects/{new_project(client)['id']}/pins"
+    chunk["owner"] = BOB.id
+    response = client.post(url, json=pin_body(chunk))
+    unknown = client.post(url, json={"chunkId": str(uuid.uuid4()), "quote": QUOTE})
+    assert (response.status_code, response.json()) == (unknown.status_code, unknown.json())
+    assert response.status_code == 422
+    chunk["owner"] = ALICE.id
+    assert client.post(url, json=pin_body(chunk)).status_code == 201
 
 
 def test_pin_accepts_own_thread_but_not_someone_elses(client, chunk, db):

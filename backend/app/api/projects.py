@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import AliasChoices, BaseModel, Field, StringConstraints
 from supabase import AsyncClient
 
-from app.api.chat import Db, User
+from app.api.chat import Db, Engine, User
 from app.auth.dependencies import CurrentUser
 from app.database import chats, projects
 from app.grounding.validator import normalized
@@ -119,13 +119,16 @@ async def list_pins(project_id: uuid.UUID, user: User, db: Db) -> list[chats.Row
 
 
 @router.post("/projects/{project_id}/pins", status_code=201)
-async def create_pin(project_id: uuid.UUID, body: NewPin, user: User, db: Db) -> chats.Row:
+async def create_pin(
+    project_id: uuid.UUID, body: NewPin, user: User, db: Db, engine: Engine
+) -> chats.Row:
     await owned_project(db, project_id, user)
     if body.thread_id:
         thread = await chats.get_thread(db, body.thread_id)
         if thread is None or thread["user_id"] != str(user.id):
             raise HTTPException(404, "Thread not found")
-    passage = await projects.get_passage(db, body.chunk_id)
+    # Another user's private passage gets the same answer as one that doesn't exist.
+    passage = await projects.get_passage(engine, body.chunk_id, user.id)
     if passage is None:
         raise HTTPException(422, "That passage no longer exists")
     if not quoted_in(body.quote, passage["content"]):

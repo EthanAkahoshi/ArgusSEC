@@ -39,7 +39,16 @@ export type FilingRequest = {
   created_at: string
 }
 
-export type Filings = { companies: CoveredCompany[]; requests: FilingRequest[] }
+// A filing the user added; only they can see, search or cite it.
+export type OwnFiling = { id: string; ticker: string; company: string | null; fiscal_year: number; filing_date: string }
+
+// companies: what the user's answers cover (shared + own). shared: the corpus everyone has.
+export type Filings = {
+  companies: CoveredCompany[]
+  shared: CoveredCompany[]
+  documents: OwnFiling[]
+  requests: FilingRequest[]
+}
 
 export const api = {
   listThreads: () => request<Thread[]>('GET', '/threads'),
@@ -65,4 +74,5 @@ export const api = {
   listFilings: () => request<Filings>('GET', '/filings'),
   addFiling: (ticker: string, fiscalYear: number) =>
     request<Pick<FilingRequest, 'id' | 'ticker' | 'fiscal_year' | 'status'>>('POST', '/filings', { ticker, fiscalYear }),
+  deleteFiling: (documentId: string) => request<void>('DELETE', `/filings/documents/${documentId}`),
 }

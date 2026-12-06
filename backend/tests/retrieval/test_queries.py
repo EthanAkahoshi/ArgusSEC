@@ -1,15 +1,28 @@
+import asyncio
+import uuid
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from app.database.models import DocumentChunk
+from app.retrieval import queries
+from app.retrieval.bm25 import CorpusStats
 from app.retrieval.queries import (
     SourcePassage,
     _filtered,
     bm25_candidates,
+    fetch_neighbors,
+    fetch_passages,
+    keyword_search,
     keyword_terms,
     or_tsquery,
+    semantic_search,
 )
+
+ALICE = uuid.uuid4()
+SHARED_ONLY = "WHERE source_documents.owner_id IS NULL"
+SHARED_OR_OWN = "source_documents.owner_id IS NULL OR source_documents.owner_id = %(owner_id_1)s"
 
 
 def compile_sql(statement) -> str:
@@ -38,7 +51,8 @@ def test_or_tsquery_swaps_and_for_or_on_the_stemmed_query():
 def test_filters_only_when_given():
     unfiltered = compile_sql(_filtered(select(DocumentChunk.id), None, None))
     assert "JOIN source_documents" in unfiltered
-    assert "WHERE" not in unfiltered
+    # Only the access rule: without a user, the shared corpus.
+    assert unfiltered.endswith(SHARED_ONLY)
 
     filtered = compile_sql(_filtered(select(DocumentChunk.id), ["NVDA"], [2024, 2025]))
     assert "source_documents.ticker IN ('NVDA')" in filtered
@@ -132,3 +146,53 @@ def test_keyword_terms_drops_words_the_filters_cover(query, by_ticker, expected)
 )
 def test_keyword_terms_keep_years_without_a_year_filter(query, expected):
     assert keyword_terms(query) == expected
+
+
+class Recorder:
+    """An AsyncConnection that records each statement's SQL and bound values and finds nothing."""
+
+    def __init__(self) -> None:
+        self.statements = []
+
+    async def execute(self, statement):
+        compiled = statement.compile(dialect=postgresql.dialect())
+        self.statements.append((str(compiled), list(compiled.params.values())))
+        return Nothing()
+
+    scalars = execute
+
+
+class Nothing:
+    def all(self):
+        return []
+
+    def __iter__(self):
+        return iter([])
+
+
+def recorded(call) -> list[tuple[str, list]]:
+    connection = Recorder()
+    asyncio.run(call(connection))
+    return [(sql, params) for sql, params in connection.statements if "source_documents" in sql]
+
+
+@pytest.fixture
+def stats(monkeypatch):
+    monkeypatch.setattr(queries, "_stats", CorpusStats(10, 5.0, {}))
+
+
+SEARCHES = {
+    "semantic": lambda user: lambda c: semantic_search(c, [0.0] * 3, 5, None, None, user),
+    "keyword": lambda user: lambda c: keyword_search(c, "revenue", 5, None, None, user),
+    "passages": lambda user: lambda c: fetch_passages(c, [uuid.uuid4()], user),
+    "neighbors": lambda user: lambda c: fetch_neighbors(c, uuid.uuid4(), 3, 3, user),
+}
+
+
+@pytest.mark.parametrize("path", SEARCHES)
+def test_every_read_sees_the_shared_corpus_and_only_the_users_own(stats, path):
+    # In the WHERE of the query itself, so it applies before ORDER BY ... LIMIT takes the top k.
+    [(sql, params)] = recorded(SEARCHES[path](ALICE))
+    assert SHARED_OR_OWN in sql and ALICE in params
+    [(sql, params)] = recorded(SEARCHES[path](None))
+    assert SHARED_ONLY in sql and "owner_id =" not in sql

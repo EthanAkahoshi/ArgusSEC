@@ -76,6 +76,7 @@ async def stream_turn(
     thread: chats.Row,
     question: UIMessage,
     is_disconnected: Callable[[], Awaitable[bool]],
+    user_id: uuid.UUID,
 ) -> AsyncIterator[str]:
     asked_at = datetime.now(UTC)
     assistant_id = uuid.uuid4()
@@ -90,7 +91,12 @@ async def stream_turn(
 
     async def answer_and_save() -> GroundedAnswer:
         result = await answer(
-            engine, openai, message_text(question), usage=usage, event_stream_handler=report
+            engine,
+            openai,
+            message_text(question),
+            usage=usage,
+            event_stream_handler=report,
+            user_id=user_id,
         )
         result.answer = result.answer.strip()
         await save(

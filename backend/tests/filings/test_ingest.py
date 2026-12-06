@@ -10,6 +10,7 @@ from app.filings import corpus, edgar, ingest
 from app.retrieval import queries
 
 REQUEST = uuid.uuid4()
+OWNER = uuid.uuid4()
 FILING = edgar.Filing(
     ticker="TSLA",
     cik="0001318605",
@@ -39,13 +40,14 @@ def statuses(monkeypatch):
 
 def run_with(monkeypatch, add_filing) -> None:
     monkeypatch.setattr(ingest, "add_filing", add_filing)
-    asyncio.run(ingest.run_request(None, None, REQUEST, "TSLA", 2023))
+    asyncio.run(ingest.run_request(None, None, REQUEST, "TSLA", 2023, OWNER))
 
 
 def test_a_successful_ingest_runs_then_refreshes_then_is_done(monkeypatch, statuses):
     queries._stats = object()
 
-    async def add_filing(engine, openai, ticker, fiscal_year):
+    async def add_filing(engine, openai, ticker, fiscal_year, user_id):
+        assert user_id == OWNER
         statuses.append(("ingested", f"{ticker} {fiscal_year}"))
 
     run_with(monkeypatch, add_filing)
@@ -82,7 +84,7 @@ def test_ingests_run_one_at_a_time(monkeypatch, statuses):
     monkeypatch.setattr(ingest, "add_filing", add_filing)
 
     async def both():
-        await asyncio.gather(*(ingest.run_request(None, None, uuid.uuid4(), "TSLA", year) for year in (2022, 2023)))
+        await asyncio.gather(*(ingest.run_request(None, None, uuid.uuid4(), "TSLA", year, OWNER) for year in (2022, 2023)))
 
     asyncio.run(both())
     assert most == 1
@@ -122,9 +124,11 @@ class FakeEmbeddings:
 class FakeConnection:
     def __init__(self) -> None:
         self.inserted = []
+        self.documents = []
 
     async def execute(self, statement, rows=None):
         if rows is None:
+            self.documents.append(statement.compile().params)
             document = type("Document", (), {"id": uuid.uuid4(), "ticker": "TSLA", "fiscal_year": 2023,
                                              "filing_date": date(2024, 1, 29), "form": "10-K",
                                              "accession_number": FILING.accession_number})
@@ -145,7 +149,10 @@ def test_store_embeds_in_batches_and_keeps_chunk_order(tmp_path, monkeypatch):
     openai = type("OpenAI", (), {"embeddings": FakeEmbeddings()})()
     connection = FakeConnection()
 
-    asyncio.run(ingest.store(connection, openai, FILING, markdown, chunks))
+    asyncio.run(ingest.store(connection, openai, FILING, markdown, chunks, OWNER))
+
+    # The added filing is private to whoever asked for it.
+    assert connection.documents[0]["owner_id"] == OWNER
 
     assert openai.embeddings.batches == [2, 2, 1]
     assert [row["chunk_index"] for row in connection.inserted] == [0, 1, 2, 3, 4]

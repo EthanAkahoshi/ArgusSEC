@@ -41,7 +41,7 @@ logger = structlog.get_logger()
 
 # Checked in the tool, not the schema: a rejected "TSLA" call never counts as a search, so the
 # model loops between retrying it and being told to search before refusing.
-# The covered tickers and years come from app.filings.corpus, which grows as users add filings.
+# The covered tickers and years are the shared corpus plus the user's own (AgentDeps.years).
 UNKNOWN_TICKER = "No filings for that ticker. The filings cover only {tickers}."
 # Without this, a search for FY2030 returned "No passages found.", so the model searched FY2025 and
 # drafted around its figures until citation retries or the request limit ran out (ref-future-year).
@@ -94,24 +94,25 @@ def listed(items: list[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-def instructions() -> str:
-    """The instructions, naming the companies and years the filings cover right now."""
-    tickers = corpus.tickers()
+def instructions(ctx: RunContext[AgentDeps]) -> str:
+    """The instructions, naming the companies and years this user's filings cover."""
+    years = ctx.deps.years
+    tickers = corpus.tickers(years)
     names = [corpus.COMPANY_NAMES.get(ticker, ticker) for ticker in tickers]
     count = len(tickers)
     return INSTRUCTIONS.format(
         companies=listed([f"{name} ({ticker})" for name, ticker in zip(names, tickers)]),
         names=listed(names),
         count=NUMBER_WORDS[count] if count < len(NUMBER_WORDS) else str(count),
-        first_year=corpus.first_year(),
-        last_year=corpus.last_year(),
+        first_year=corpus.first_year(years),
+        last_year=corpus.last_year(years),
     )
 
 
 async def list_tickers(ctx: RunContext[AgentDeps], tool: ToolDefinition) -> ToolDefinition:
     """Names the covered tickers in the search tool's ticker description."""
     schema = copy.deepcopy(tool.parameters_json_schema)
-    tickers = corpus.tickers()
+    tickers = corpus.tickers(ctx.deps.years)
     schema["properties"]["ticker"]["description"] = (
         f"Limit the search to one company: {', '.join(tickers[:-1])} or {tickers[-1]}."
         if len(tickers) > 1
@@ -160,26 +161,35 @@ async def search_filings(
     if deps.searches >= MAX_SEARCHES or ctx.usage.total_tokens >= MAX_RETRIEVAL_TOKENS:
         return OVER_BUDGET
     deps.searches += 1
-    if ticker and ticker not in corpus.YEARS:
-        return UNKNOWN_TICKER.format(tickers=", ".join(corpus.tickers()))
+    if ticker and ticker not in deps.years:
+        return UNKNOWN_TICKER.format(tickers=", ".join(corpus.tickers(deps.years)))
     notes = []
     if fiscal_years:
-        fiscal_years, notes = covered_years(fiscal_years)
+        fiscal_years, notes = covered_years(fiscal_years, deps.years)
         if not fiscal_years:
             return notes[0]
     tickers = [ticker] if ticker else None
     earlier = repeat_search_fallback(deps, ticker, fiscal_years)
     passages = await retriever.search(
-        deps.engine, deps.openai, query, tickers, fiscal_years, k=SEARCH_K, earlier_years=earlier
+        deps.engine,
+        deps.openai,
+        query,
+        tickers,
+        fiscal_years,
+        k=SEARCH_K,
+        earlier_years=earlier,
+        user_id=deps.user_id,
     )
     if earlier and passages:
         notes.append(EARLIER_NOTE.format(year=earlier[0]))
     return "\n\n".join([*notes, recorded(deps, passages)])
 
 
-def covered_years(fiscal_years: list[int]) -> tuple[list[int], list[str]]:
+def covered_years(
+    fiscal_years: list[int], years: corpus.Years | None = None
+) -> tuple[list[int], list[str]]:
     """The years that have filings, with a note for each requested year that doesn't."""
-    first, last = corpus.first_year(), corpus.last_year()
+    first, last = corpus.first_year(years), corpus.last_year(years)
     later = sorted({year for year in fiscal_years if year > last})
     earlier = sorted({year for year in fiscal_years if year < first})
     years = sorted({max(year, first) for year in fiscal_years if year <= last})
@@ -203,7 +213,7 @@ def repeat_search_fallback(deps: AgentDeps, ticker: str | None, fiscal_years: li
     repeat = key in deps.searched
     deps.searched.add(key)
     previous = min(fiscal_years) - 1
-    return [previous] if repeat and previous >= corpus.first_year() else None
+    return [previous] if repeat and previous >= corpus.first_year(deps.years) else None
 
 
 @agent.tool
@@ -251,7 +261,9 @@ async def read(ctx: RunContext[AgentDeps], reference: str, before: int, after: i
     chunk_id = resolve_chunk_id(deps, reference)
     if chunk_id is None:
         return recorded(deps, [])
-    return recorded(deps, await retriever.neighbors(deps.engine, chunk_id, before, after))
+    # Another user's chunk comes back empty, so it reads exactly like an unknown id.
+    passages = await retriever.neighbors(deps.engine, chunk_id, before, after, deps.user_id)
+    return recorded(deps, passages)
 
 
 @agent.output_validator
@@ -286,10 +298,16 @@ async def answer(
     history: Sequence[ModelMessage] | None = None,
     usage: RunUsage | None = None,
     event_stream_handler: EventStreamHandler[AgentDeps] | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> GroundedAnswer:
-    """Answer from the filings, or raise AnswerFailed. Pass usage to measure failed runs too."""
+    """Answer from the shared filings and user_id's own, or raise AnswerFailed.
+
+    Pass usage to measure failed runs too. Without user_id only the shared corpus is used.
+    """
     # Built per call so a ledger can never carry over between runs.
-    deps = AgentDeps(engine, openai)
+    deps = AgentDeps(engine, openai, user_id)
+    if user_id is not None:
+        deps.years = await corpus.coverage(engine, user_id)
     model = OpenAIChatModel(settings.OPENAI_CHAT_MODEL, provider=OpenAIProvider(openai_client=openai))
     try:
         result = await agent.run(

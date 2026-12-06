@@ -1,4 +1,4 @@
-"""Add one 10-K to the corpus: EDGAR -> Markdown -> chunks -> embeddings -> Postgres.
+"""Add one 10-K to a user's own filings: EDGAR -> Markdown -> chunks -> embeddings -> Postgres.
 
 The same steps the original 25 went through (data/ and ingest/), run for one filing in the
 background of the request that asked for it.
@@ -100,14 +100,23 @@ def keep_original(html: Path, filing: edgar.Filing) -> None:
 
 
 async def store(
-    connection: AsyncConnection, openai: AsyncOpenAI, filing: edgar.Filing, markdown: Path, chunks: Path
+    connection: AsyncConnection,
+    openai: AsyncOpenAI,
+    filing: edgar.Filing,
+    markdown: Path,
+    chunks: Path,
+    owner_id: uuid.UUID,
 ) -> None:
-    """Document and chunks in one transaction, so search never sees half a filing."""
+    """Document and chunks in one transaction, so search never sees half a filing.
+
+    owner_id makes the filing private to the user who added it.
+    """
     document = (
         await connection.execute(
             insert(SourceDocument)
             .values(
                 accession_number=filing.accession_number,
+                owner_id=owner_id,
                 ticker=filing.ticker,
                 company=filing.company,
                 cik=filing.cik,
@@ -135,12 +144,14 @@ async def store(
         await connection.execute(insert(DocumentChunk), rows)
 
 
-async def add_filing(engine: AsyncEngine, openai: AsyncOpenAI, ticker: str, fiscal_year: int) -> None:
+async def add_filing(
+    engine: AsyncEngine, openai: AsyncOpenAI, ticker: str, fiscal_year: int, user_id: uuid.UUID
+) -> None:
     headers = {"User-Agent": settings.SEC_USER_AGENT}
     async with httpx.AsyncClient(headers=headers, timeout=60, follow_redirects=True) as client:
         filing = await edgar.find_10k(client, ticker, fiscal_year)
         # Another ticker for the same company (GOOG for GOOGL) finds the same 10-K.
-        if await filings.has_accession(engine, filing.accession_number):
+        if await filings.has_accession(engine, filing.accession_number, user_id):
             raise edgar.FilingError(f"That 10-K is already in the filings ({filing.accession_number}).")
         with tempfile.TemporaryDirectory() as folder:
             html, markdown, chunks = (Path(folder) / name for name in ("page.htm", "page.md", "chunks.jsonl"))
@@ -148,17 +159,23 @@ async def add_filing(engine: AsyncEngine, openai: AsyncOpenAI, ticker: str, fisc
             await asyncio.to_thread(convert, html, markdown, chunks, filing.accession_number)
             keep_original(html, filing)
             async with engine.begin() as connection:
-                await store(connection, openai, filing, markdown, chunks)
+                await store(connection, openai, filing, markdown, chunks, user_id)
 
 
 async def run_request(
-    engine: AsyncEngine, openai: AsyncOpenAI, request_id: uuid.UUID, ticker: str, fiscal_year: int
+    engine: AsyncEngine,
+    openai: AsyncOpenAI,
+    request_id: uuid.UUID,
+    ticker: str,
+    fiscal_year: int,
+    user_id: uuid.UUID,
 ) -> None:
     """Background task: every outcome ends in done or failed, so no request stays running."""
     async with one_at_a_time:
         await filings.set_status(engine, request_id, "running")
         try:
-            await add_filing(engine, openai, ticker, fiscal_year)
+            await add_filing(engine, openai, ticker, fiscal_year, user_id)
+            # The user's coverage is read per chat turn; this only picks up the company's name.
             await corpus.refresh(engine)
             queries.forget_corpus_stats()
         except edgar.FilingError as error:

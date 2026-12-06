@@ -3,7 +3,7 @@ import uuid
 from datetime import date
 
 from pydantic import BaseModel, computed_field
-from sqlalchemy import Select, Text, any_, func, select, text
+from sqlalchemy import ColumnElement, Select, Text, any_, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB, TSQUERY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -44,12 +44,24 @@ class SourcePassage(BaseModel):
         return f"p. {self.page}" if self.page is not None else self.section or ""
 
 
+def visible_to(user_id: uuid.UUID | None) -> ColumnElement[bool]:
+    """Documents a user may read: the shared corpus plus their own. None sees only the shared.
+
+    Every path to document text filters with this, so another user's filing reads as unknown.
+    """
+    shared = SourceDocument.owner_id.is_(None)
+    return shared if user_id is None else shared | (SourceDocument.owner_id == user_id)
+
+
 def _filtered(
-    statement: Select, tickers: list[str] | None, fiscal_years: list[int] | None
+    statement: Select,
+    tickers: list[str] | None,
+    fiscal_years: list[int] | None,
+    user_id: uuid.UUID | None = None,
 ) -> Select:
     statement = statement.join(
         SourceDocument, SourceDocument.id == DocumentChunk.document_id
-    )
+    ).where(visible_to(user_id))
     if tickers:
         statement = statement.where(SourceDocument.ticker.in_(tickers))
     if fiscal_years:
@@ -63,13 +75,14 @@ async def semantic_search(
     k: int,
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> list[uuid.UUID]:
     # set local: these only last for this transaction, so pooled connections stay clean.
     await connection.execute(text(f"set local hnsw.ef_search = {HNSW_EF_SEARCH}"))
     # Filters run after the index scan; iterative scan keeps searching until k rows survive them.
     await connection.execute(text("set local hnsw.iterative_scan = strict_order"))
     statement = (
-        _filtered(select(DocumentChunk.id), tickers, fiscal_years)
+        _filtered(select(DocumentChunk.id), tickers, fiscal_years, user_id)
         .order_by(DocumentChunk.embedding.cosine_distance(embedding))
         .limit(k)
     )
@@ -109,7 +122,11 @@ def forget_corpus_stats() -> None:
 
 
 async def corpus_stats(connection: AsyncConnection) -> CorpusStats:
-    """Corpus-wide BM25 statistics, not limited to any ticker or year filter."""
+    """Corpus-wide BM25 statistics, not limited to any ticker or year filter.
+
+    They count every user's private filings too: those are public SEC text, and the stats only
+    weight words. Which chunks come back is decided by visible_to in bm25_candidates.
+    """
     global _stats
     if _stats is None:
         frequencies = await connection.execute(
@@ -127,7 +144,10 @@ async def corpus_stats(connection: AsyncConnection) -> CorpusStats:
 
 
 def bm25_candidates(
-    terms: str, tickers: list[str] | None, fiscal_years: list[int] | None
+    terms: str,
+    tickers: list[str] | None,
+    fiscal_years: list[int] | None,
+    user_id: uuid.UUID | None = None,
 ) -> Select:
     """Chunks matching any query word, with the counts BM25 needs read from the stored tsvector."""
     lexemes = func.tsvector_to_array(func.to_tsvector("english", terms))
@@ -155,7 +175,7 @@ def bm25_candidates(
         matches(func.plainto_tsquery("english", terms)).label("all_words"),
     )
     return (
-        _filtered(statement, tickers, fiscal_years)
+        _filtered(statement, tickers, fiscal_years, user_id)
         .where(matches(or_tsquery(terms)))
         # Repeated boilerplate ties on BM25; a fixed input order keeps the ranking repeatable.
         .order_by(DocumentChunk.id)
@@ -168,16 +188,18 @@ async def keyword_search(
     k: int,
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> list[uuid.UUID]:
     terms = keyword_terms(
         query, filtered_by_ticker=bool(tickers), filtered_by_year=bool(fiscal_years)
     )
     stats = await corpus_stats(connection)
-    rows = await connection.execute(bm25_candidates(terms, tickers, fiscal_years))
+    # Filtered in SQL before ranking, so other users' filings can't crowd out the top k.
+    rows = await connection.execute(bm25_candidates(terms, tickers, fiscal_years, user_id))
     return bm25.rank(rows, stats)[:k]
 
 
-def _passages() -> Select:
+def _passages(user_id: uuid.UUID | None) -> Select:
     return select(
         DocumentChunk.id.label("chunk_id"),
         DocumentChunk.document_id,
@@ -190,29 +212,38 @@ def _passages() -> Select:
         DocumentChunk.page,
         SourceDocument.source_url,
         DocumentChunk.content,
-    ).join(SourceDocument, SourceDocument.id == DocumentChunk.document_id)
+    ).join(SourceDocument, SourceDocument.id == DocumentChunk.document_id).where(
+        visible_to(user_id)
+    )
 
 
 async def fetch_passages(
-    connection: AsyncConnection, chunk_ids: list[uuid.UUID]
+    connection: AsyncConnection, chunk_ids: list[uuid.UUID], user_id: uuid.UUID | None = None
 ) -> list[SourcePassage]:
-    """Passages in the order of chunk_ids; ids that no longer exist are dropped."""
-    rows = await connection.execute(_passages().where(DocumentChunk.id.in_(chunk_ids)))
+    """Passages in the order of chunk_ids; ids that no longer exist or user_id can't see are dropped."""
+    rows = await connection.execute(_passages(user_id).where(DocumentChunk.id.in_(chunk_ids)))
     by_id = {row.chunk_id: SourcePassage.model_validate(row._mapping) for row in rows}
     return [by_id[chunk_id] for chunk_id in chunk_ids if chunk_id in by_id]
 
 
 async def fetch_neighbors(
-    connection: AsyncConnection, chunk_id: uuid.UUID, before: int, after: int
+    connection: AsyncConnection,
+    chunk_id: uuid.UUID,
+    before: int,
+    after: int,
+    user_id: uuid.UUID | None = None,
 ) -> list[SourcePassage]:
-    """The chunk and its neighbours in the same filing, in reading order; empty if the id is unknown."""
+    """The chunk and its neighbours in the same filing, in reading order.
+
+    Empty if the id is unknown or in a filing user_id can't see.
+    """
     target = (
         select(DocumentChunk.document_id, DocumentChunk.chunk_index)
         .where(DocumentChunk.id == chunk_id)
         .subquery()
     )
     statement = (
-        _passages()
+        _passages(user_id)
         .join(target, DocumentChunk.document_id == target.c.document_id)
         .where(
             DocumentChunk.chunk_index.between(

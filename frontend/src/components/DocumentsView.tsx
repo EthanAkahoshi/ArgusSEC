@@ -3,7 +3,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, type Filings, type FilingRequest } from '@/lib/api'
+import { api, type Filings, type FilingRequest, type OwnFiling } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const POLL_MS = 4_000
@@ -43,6 +43,18 @@ export default function DocumentsView({ onLoaded }: Props) {
     return () => window.clearInterval(timer)
   }, [busy, load])
 
+  async function remove(filing: OwnFiling) {
+    const name = `${filing.ticker} FY${filing.fiscal_year}`
+    if (!window.confirm(`Remove ${name} from your filings? Answers can no longer search or cite it. Saved quotes stay.`)) return
+    try {
+      await api.deleteFiling(filing.id)
+      setError(null)
+      load()
+    } catch {
+      setError(`Couldn't remove ${name}. Try again.`)
+    }
+  }
+
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formElement = event.currentTarget
@@ -69,8 +81,8 @@ export default function DocumentsView({ onLoaded }: Props) {
         <div>
           <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-tight">Documents</h1>
           <p className="m-0 mt-1 text-sm text-muted-foreground">
-            The 10-K filings the assistant answers from. Add any US public company's 10-K from SEC EDGAR; it joins the
-            filings for everyone.
+            The 10-K filings the assistant answers from. Add any US public company's 10-K from SEC EDGAR; filings you
+            add are private to your account. Only you can search or cite them.
           </p>
         </div>
 
@@ -111,9 +123,32 @@ export default function DocumentsView({ onLoaded }: Props) {
         )}
 
         <section>
-          <h2 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">In the filings</h2>
+          <h2 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Your filings · private to you</h2>
+          {filings.documents.length === 0 ? (
+            <p className="m-0 text-sm text-muted-foreground">You haven't added any filings yet.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {filings.documents.map((filing) => (
+                <li key={filing.id} className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
+                  <span>
+                    <span className="font-medium">{filing.company ?? filing.ticker}</span>
+                    <span className="ml-2 text-muted-foreground">
+                      {filing.ticker} FY{filing.fiscal_year}
+                    </span>
+                  </span>
+                  <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${filing.ticker} FY${filing.fiscal_year}`} onClick={() => remove(filing)}>
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Shared filings · everyone can use these</h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {filings.companies.map((company) => (
+            {filings.shared.map((company) => (
               <li key={company.ticker} className="flex justify-between gap-4 rounded-lg border px-3 py-2.5 text-sm">
                 <span>
                   <span className="font-medium">{company.company}</span>

@@ -40,3 +40,17 @@ def test_document_chunks_compiles_for_postgres() -> None:
     assert "GENERATED ALWAYS AS (to_tsvector('english', content)) STORED" in ddl
     assert "USING hnsw (embedding vector_cosine_ops)" in indexes
     assert "USING gin (search_vector)" in indexes
+
+
+def test_source_documents_are_shared_or_owned_once_per_user() -> None:
+    table = Base.metadata.tables["source_documents"]
+    dialect = postgresql.dialect()
+    ddl = str(CreateTable(table).compile(dialect=dialect))
+    indexes = " ".join(str(CreateIndex(i).compile(dialect=dialect)) for i in table.indexes)
+
+    assert "owner_id UUID," in ddl
+    assert "FOREIGN KEY(owner_id) REFERENCES profiles (id) ON DELETE CASCADE" in ddl
+    # NULL owner is the shared corpus, so two shared copies must still collide.
+    assert "UNIQUE NULLS NOT DISTINCT (accession_number, owner_id)" in ddl
+    assert "UNIQUE (accession_number)" not in ddl
+    assert "ON source_documents (owner_id)" in indexes

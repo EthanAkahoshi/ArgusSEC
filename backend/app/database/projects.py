@@ -2,10 +2,12 @@ import uuid
 from datetime import UTC, datetime
 
 from postgrest import APIError
+from sqlalchemy.ext.asyncio import AsyncEngine
 from supabase import AsyncClient
 
 from app.chat.messages import COMPANY_NAMES
 from app.database.chats import Row
+from app.retrieval import retriever
 
 PROJECT_FIELDS = ("id", "name", "notes", "created_at", "updated_at")
 PIN_FIELDS = (
@@ -85,25 +87,20 @@ async def delete_project(db: AsyncClient, project_id: uuid.UUID, user_id: uuid.U
     return bool(response.data)
 
 
-async def get_passage(db: AsyncClient, chunk_id: uuid.UUID) -> Row | None:
-    """The stored chunk plus how a pin labels it, so labels never come from the browser."""
-    response = await (
-        db.table("document_chunks")
-        .select("content, page, section, source_documents(ticker, form, fiscal_year)")
-        .eq("id", str(chunk_id))
-        .limit(1)
-        .execute()
-    )
-    if not response.data:
+async def get_passage(engine: AsyncEngine, chunk_id: uuid.UUID, user_id: uuid.UUID) -> Row | None:
+    """The stored chunk plus how a pin labels it, so labels never come from the browser.
+
+    None for an unknown chunk and for one in another user's filing alike.
+    """
+    found = await retriever.neighbors(engine, chunk_id, 0, 0, user_id)
+    if not found:
         return None
-    chunk = response.data[0]
-    document = chunk["source_documents"]
-    page = chunk["page"]
+    passage = found[0]
     return {
-        "content": chunk["content"],
-        "company": COMPANY_NAMES.get(document["ticker"], document["ticker"]),
-        "filing": f"FY{document['fiscal_year']} {document['form']}",
-        "location": f"p. {page}" if page is not None else chunk["section"] or "",
+        "content": passage.content,
+        "company": COMPANY_NAMES.get(passage.ticker, passage.ticker),
+        "filing": f"FY{passage.fiscal_year} {passage.form}",
+        "location": passage.location,
     }
 
 

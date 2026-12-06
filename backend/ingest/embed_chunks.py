@@ -91,7 +91,10 @@ def load_documents(connection: Connection, accession_numbers: list[str]) -> dict
         SourceDocument.form,
     )
     rows = connection.execute(
-        select(*columns).where(SourceDocument.accession_number.in_(accession_numbers))
+        # Shared corpus only: a user's private copy of the same 10-K has the same accession number.
+        select(*columns).where(
+            SourceDocument.accession_number.in_(accession_numbers), SourceDocument.owner_id.is_(None)
+        )
     ).all()
     documents = {row.accession_number: row for row in rows}
     missing = sorted(set(accession_numbers) - documents.keys())

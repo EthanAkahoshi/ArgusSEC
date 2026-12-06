@@ -1,12 +1,14 @@
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
 from pydantic import AliasChoices, BaseModel, Field, StringConstraints, field_validator
 
 from app.api.chat import Engine, OpenAIClient, User
 from app.database import filings
 from app.filings import corpus, ingest
+from app.retrieval import queries
 
 router = APIRouter()
 
@@ -32,16 +34,25 @@ class NewFiling(BaseModel):
         return year
 
 
-def covered() -> list[dict[str, Any]]:
+def covered(years: corpus.Years) -> list[dict[str, Any]]:
     return [
-        {"ticker": ticker, "company": corpus.COMPANY_NAMES.get(ticker, ticker), "fiscal_years": corpus.YEARS[ticker]}
-        for ticker in corpus.tickers()
+        {"ticker": ticker, "company": corpus.COMPANY_NAMES.get(ticker, ticker), "fiscal_years": years[ticker]}
+        for ticker in corpus.tickers(years)
     ]
 
 
 @router.get("/filings")
 async def list_filings(user: User, engine: Engine) -> dict[str, Any]:
-    return {"companies": covered(), "requests": await filings.recent_requests(engine, user.id)}
+    """companies: what this user's answers cover. shared: the corpus everyone has.
+    documents: the filings this user added, which only they can see."""
+    own = await filings.own_documents(engine, user.id)
+    years = corpus.merged([(document["ticker"], document["fiscal_year"]) for document in own])
+    return {
+        "companies": covered(years),
+        "shared": covered(corpus.YEARS),
+        "documents": own,
+        "requests": await filings.recent_requests(engine, user.id),
+    }
 
 
 @router.post("/filings", status_code=202)
@@ -49,8 +60,19 @@ async def add_filing(
     body: NewFiling, user: User, engine: Engine, openai: OpenAIClient, background: BackgroundTasks
 ) -> dict[str, Any]:
     try:
-        request_id = await filings.create_request(engine, user.id, body.ticker, body.fiscal_year)
+        request_id = await filings.create_request(engine, user.id, user.email, body.ticker, body.fiscal_year)
     except filings.Refused as refused:
         raise HTTPException(refused.status_code, str(refused)) from refused
-    background.add_task(ingest.run_request, engine, openai, request_id, body.ticker, body.fiscal_year)
+    background.add_task(
+        ingest.run_request, engine, openai, request_id, body.ticker, body.fiscal_year, user.id
+    )
     return {"id": request_id, "ticker": body.ticker, "fiscal_year": body.fiscal_year, "status": "queued"}
+
+
+@router.delete("/filings/documents/{document_id}", status_code=204)
+async def delete_document(document_id: uuid.UUID, user: User, engine: Engine) -> Response:
+    # The owner filter in the delete is the guard: shared, missing and not-yours are all 404.
+    if not await filings.delete_document(engine, document_id, user.id):
+        raise HTTPException(404, "Filing not found")
+    queries.forget_corpus_stats()
+    return Response(status_code=204)

@@ -75,10 +75,10 @@ class Script:
         return [p.content for p in self.parts(ToolReturnPart) if p.outcome == "retried"]
 
 
-def run(script: Script, question: str = "How did income change?"):
+def run(script: Script, question: str = "How did income change?", user_id: uuid.UUID | None = None):
     async def go():
         with agent.override(model=FunctionModel(script)):
-            return await answer(None, OPENAI, question)
+            return await answer(None, OPENAI, question, user_id=user_id)
 
     return asyncio.run(go())
 
@@ -88,17 +88,34 @@ def calls(monkeypatch):
     """Fake retrieval: records each call and returns SOURCE."""
     made = []
 
-    async def fake_search(engine, openai, query, tickers, fiscal_years, k, earlier_years=None):
+    async def fake_search(engine, openai, query, tickers, fiscal_years, k, earlier_years=None, user_id=None):
         made.append(("search", tickers, fiscal_years) + ((earlier_years,) if earlier_years else ()))
+        searched_as.append(user_id)
         return [SOURCE]
 
-    async def fake_neighbors(engine, chunk_id, before, after):
+    async def fake_neighbors(engine, chunk_id, before, after, user_id=None):
         made.append(("neighbors", chunk_id, before, after))
-        return [SOURCE] if chunk_id == SOURCE.chunk_id else []
+        # As visible_to does in SQL: ALICE's private chunk is hers alone.
+        visible = [SOURCE] + ([PRIVATE] if user_id == ALICE else [])
+        return [p for p in visible if p.chunk_id == chunk_id]
 
+    async def coverage(engine, user_id):
+        return corpus.merged(OWN.get(user_id, []))
+
+    searched_as = []
     monkeypatch.setattr(retriever, "search", fake_search)
     monkeypatch.setattr(retriever, "neighbors", fake_neighbors)
+    monkeypatch.setattr(corpus, "coverage", coverage)
+    made_users.clear()
+    made_users.extend([searched_as])
     return made
+
+
+ALICE, BOB = uuid.uuid4(), uuid.uuid4()
+# ALICE added Tesla's FY2019 10-K; BOB added nothing.
+OWN = {ALICE: [("TSLA", 2019)]}
+PRIVATE = passage("Tesla private passage.")
+made_users: list = []
 
 
 def test_answer_cites_a_searched_passage(calls):
@@ -375,3 +392,83 @@ def test_retrieval_outage_is_a_controlled_failure(monkeypatch):
     with pytest.raises(AnswerFailed) as failure:
         run(Script([search()]))
     assert failure.value.reason == "upstream"
+
+
+def seen_by(user_id, question="?"):
+    """What the model is told: its instructions and the search tool's ticker description."""
+    seen = {}
+
+    def model(messages, info: AgentInfo) -> ModelResponse:
+        seen["instructions"] = messages[0].instructions
+        [tool] = [tool for tool in info.function_tools if tool.name == "search_filings"]
+        seen["ticker"] = tool.parameters_json_schema["properties"]["ticker"]["description"]
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, REFUSAL)])
+
+    async def go():
+        with agent.override(model=FunctionModel(model)), pytest.raises(AnswerFailed):
+            await answer(None, OPENAI, question, user_id=user_id)
+
+    asyncio.run(go())
+    return seen
+
+
+ORIGINAL_INSTRUCTIONS = agent_module.INSTRUCTIONS.format(
+    companies="Apple (AAPL), Amazon (AMZN), Alphabet (GOOGL), Microsoft (MSFT) and NVIDIA (NVDA)",
+    names="Apple, Amazon, Alphabet, Microsoft and NVIDIA",
+    count="five",
+    first_year=2021,
+    last_year=2025,
+)
+
+
+def test_a_user_without_added_filings_gets_the_original_prompt_byte_for_byte(calls):
+    for user_id in (None, BOB):
+        seen = seen_by(user_id)
+        # The model sees the rendered text with its final newline stripped, as before.
+        assert seen["instructions"] == ORIGINAL_INSTRUCTIONS.strip()
+        assert seen["ticker"] == "Limit the search to one company: AAPL, AMZN, GOOGL, MSFT or NVDA."
+
+
+def test_only_the_owner_is_told_about_an_added_filing(calls, monkeypatch):
+    monkeypatch.setattr(corpus, "COMPANY_NAMES", {**corpus.COMPANY_NAMES, "TSLA": "Tesla, Inc."})
+    alice = seen_by(ALICE)
+    assert "NVIDIA (NVDA) and Tesla, Inc. (TSLA), fiscal years 2019 to 2025" in alice["instructions"]
+    assert alice["ticker"].endswith("NVDA or TSLA.")
+    assert "TSLA" not in seen_by(BOB)["instructions"]
+
+
+def test_another_users_ticker_is_unknown(calls):
+    script = Script([search(ticker="TSLA")], [search(ticker="TSLA")], REFUSAL)
+    run(script, user_id=BOB)
+    unknown = UNKNOWN_TICKER.format(tickers="AAPL, AMZN, GOOGL, MSFT, NVDA")
+    assert script.parts(ToolReturnPart)[0].content == unknown
+    assert calls == []
+    run(Script([search(ticker="TSLA", fiscal_years=[2019])], draft(SOURCE.chunk_id)), user_id=ALICE)
+    assert calls == [("search", ["TSLA"], [2019])]
+
+
+def test_search_runs_as_the_asking_user(calls):
+    run(Script([search()], draft(SOURCE.chunk_id)), user_id=BOB)
+    assert made_users[0] == [BOB]
+
+
+def test_another_users_private_chunk_reads_exactly_like_an_unknown_one(calls):
+    reads = [
+        ToolCallPart("read_chunk", {"chunk_id": str(PRIVATE.chunk_id)}),
+        ToolCallPart("read_surrounding_chunks", {"chunk_id": str(PRIVATE.chunk_id), "before": 3, "after": 3}),
+        ToolCallPart("read_chunk", {"chunk_id": str(uuid.uuid4())}),
+    ]
+    script = Script(reads, [search()], REFUSAL)
+    result = run(script, user_id=BOB)
+    assert [part.content for part in script.parts(ToolReturnPart)][:3] == ["No passages found."] * 3
+    assert result.cited_passages == []
+
+
+def test_bob_cannot_cite_alices_private_chunk(calls):
+    script = Script([ToolCallPart("read_chunk", {"chunk_id": str(PRIVATE.chunk_id)})],
+                    draft(PRIVATE.chunk_id, PRIVATE.content, "Tesla said so [1]."))
+    with pytest.raises(AnswerFailed):
+        run(script, user_id=BOB)
+    script = Script([ToolCallPart("read_chunk", {"chunk_id": str(PRIVATE.chunk_id)})],
+                    [search()], draft(PRIVATE.chunk_id, PRIVATE.content, "Tesla said so [1]."))
+    assert run(script, user_id=ALICE).cited_passages == [PRIVATE]

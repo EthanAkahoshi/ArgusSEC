@@ -76,12 +76,16 @@ def grounded(answer="  Revenue was $10 [1].", insufficient_evidence=False) -> Gr
 
 
 def use_answer(monkeypatch, outcome):
-    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None):
+    asked = []
+
+    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None, user_id=None):
+        asked.append(user_id)
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
 
     monkeypatch.setattr(orchestrator, "answer", fake_answer)
+    return asked
 
 
 def record_saves(monkeypatch, log=None):
@@ -99,12 +103,14 @@ def record_saves(monkeypatch, log=None):
 def test_stream_validates_saves_then_sends_citations_and_text(client, monkeypatch):
     use_thread(monkeypatch, ALICE.id)
     result = grounded()
-    use_answer(monkeypatch, result)
+    asked = use_answer(monkeypatch, result)
     saved = record_saves(monkeypatch)
 
     response = client.post("/chat/stream", json=stream_body())
 
     assert response.status_code == 200
+    # The run searches only what this user may see.
+    assert asked == [ALICE.id]
     assert response.headers["x-vercel-ai-ui-message-stream"] == "v1"
     chunks = parse_stream(response.text)
     assert [c["type"] for c in chunks[:3]] == ["start", "data-citations", "text-start"]
@@ -165,7 +171,7 @@ def test_statuses_stream_first_and_save_with_the_answer(client, monkeypatch):
         ToolCallPart("search_filings", {"query": "x", "ticker": "AAPL"}, "a"), args_valid=True
     )
 
-    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None):
+    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None, user_id=None):
         async def events():
             yield call
 
@@ -192,7 +198,7 @@ def test_disconnect_cancels_the_run_and_saves_nothing(monkeypatch):
     saved = record_saves(monkeypatch)
     cancelled = []
 
-    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None):
+    async def fake_answer(engine, openai, question, usage=None, event_stream_handler=None, user_id=None):
         try:
             await asyncio.Event().wait()
         except asyncio.CancelledError:
@@ -207,7 +213,7 @@ def test_disconnect_cancels_the_run_and_saves_nothing(monkeypatch):
     async def run_turn():
         question = UIMessage(id="m1", role="user", parts=[{"type": "text", "text": "Hi"}])
         thread = {"id": str(THREAD_ID), "user_id": str(ALICE.id), "title": None}
-        turn = orchestrator.stream_turn(None, None, thread, question, gone)
+        turn = orchestrator.stream_turn(None, None, thread, question, gone, ALICE.id)
         chunks = [chunk async for chunk in turn]
         await asyncio.sleep(0)
         return chunks
