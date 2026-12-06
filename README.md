@@ -24,6 +24,7 @@ Measured on questions the system was never tuned on, unless a row says otherwise
 | **Search recall:** the right passage in the top 8 results (849 query–passage pairs) | **99.2%** with hybrid search, against 89.6% for vector search alone |
 | **Answers containing a figure with no citation** | **12% → 0%** on dev questions, and 4% on both held-out sets |
 | **p95 latency** (dev questions) | **−31%** (10.8s → 7.4s) |
+| **Input tokens per answer** (dev questions, same change) | **−13%** (12,310 → 10,702 mean), so each answer costs less as well as arriving sooner |
 
 How each number was produced, including its limits, is in [docs/metrics-summary.md](docs/metrics-summary.md). Every figure traces back to a run file in [backend/evals/runs/](backend/evals/runs/).
 
