@@ -1,5 +1,7 @@
+import copy
 import uuid
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -17,12 +19,14 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage, UsageLimits
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.assistant.deps import AgentDeps
 from app.assistant.outputs import DraftAnswer, GroundedAnswer
 from app.config import settings
+from app.filings import corpus
 from app.grounding.validator import (
     MIN_ID_CHARS,
     GroundingError,
@@ -37,9 +41,8 @@ logger = structlog.get_logger()
 
 # Checked in the tool, not the schema: a rejected "TSLA" call never counts as a search, so the
 # model loops between retrying it and being told to search before refusing.
-TICKERS = ("AAPL", "AMZN", "GOOGL", "MSFT", "NVDA")
-UNKNOWN_TICKER = f"No filings for that ticker. The filings cover only {', '.join(TICKERS)}."
-FIRST_YEAR, LAST_YEAR = 2021, 2025
+# The covered tickers and years come from app.filings.corpus, which grows as users add filings.
+UNKNOWN_TICKER = "No filings for that ticker. The filings cover only {tickers}."
 # Without this, a search for FY2030 returned "No passages found.", so the model searched FY2025 and
 # drafted around its figures until citation retries or the request limit ran out (ref-future-year).
 NO_LATER_FILING = (
@@ -83,10 +86,44 @@ class AnswerFailed(Exception):
         self.reason = reason
 
 
+INSTRUCTIONS = (Path(__file__).parent / "instructions.md").read_text(encoding="utf-8")
+NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def listed(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def instructions() -> str:
+    """The instructions, naming the companies and years the filings cover right now."""
+    tickers = corpus.tickers()
+    names = [corpus.COMPANY_NAMES.get(ticker, ticker) for ticker in tickers]
+    count = len(tickers)
+    return INSTRUCTIONS.format(
+        companies=listed([f"{name} ({ticker})" for name, ticker in zip(names, tickers)]),
+        names=listed(names),
+        count=NUMBER_WORDS[count] if count < len(NUMBER_WORDS) else str(count),
+        first_year=corpus.first_year(),
+        last_year=corpus.last_year(),
+    )
+
+
+async def list_tickers(ctx: RunContext[AgentDeps], tool: ToolDefinition) -> ToolDefinition:
+    """Names the covered tickers in the search tool's ticker description."""
+    schema = copy.deepcopy(tool.parameters_json_schema)
+    tickers = corpus.tickers()
+    schema["properties"]["ticker"]["description"] = (
+        f"Limit the search to one company: {', '.join(tickers[:-1])} or {tickers[-1]}."
+        if len(tickers) > 1
+        else f"Limit the search to one company: {tickers[0]}."
+    )
+    return replace(tool, parameters_json_schema=schema)
+
+
 agent = Agent(
     deps_type=AgentDeps,
     output_type=DraftAnswer,
-    instructions=(Path(__file__).parent / "instructions.md").read_text(encoding="utf-8"),
+    instructions=instructions,
     retries={"tools": 2, "output": 3},
     model_settings={"max_tokens": MAX_OUTPUT_TOKENS},
 )
@@ -105,7 +142,7 @@ def recorded(deps: AgentDeps, passages: list[SourcePassage]) -> str:
     )
 
 
-@agent.tool
+@agent.tool(prepare=list_tickers)
 async def search_filings(
     ctx: RunContext[AgentDeps],
     query: str,
@@ -123,8 +160,8 @@ async def search_filings(
     if deps.searches >= MAX_SEARCHES or ctx.usage.total_tokens >= MAX_RETRIEVAL_TOKENS:
         return OVER_BUDGET
     deps.searches += 1
-    if ticker and ticker not in TICKERS:
-        return UNKNOWN_TICKER
+    if ticker and ticker not in corpus.YEARS:
+        return UNKNOWN_TICKER.format(tickers=", ".join(corpus.tickers()))
     notes = []
     if fiscal_years:
         fiscal_years, notes = covered_years(fiscal_years)
@@ -142,14 +179,15 @@ async def search_filings(
 
 def covered_years(fiscal_years: list[int]) -> tuple[list[int], list[str]]:
     """The years that have filings, with a note for each requested year that doesn't."""
-    later = sorted({year for year in fiscal_years if year > LAST_YEAR})
-    earlier = sorted({year for year in fiscal_years if year < FIRST_YEAR})
-    years = sorted({max(year, FIRST_YEAR) for year in fiscal_years if year <= LAST_YEAR})
+    first, last = corpus.first_year(), corpus.last_year()
+    later = sorted({year for year in fiscal_years if year > last})
+    earlier = sorted({year for year in fiscal_years if year < first})
+    years = sorted({max(year, first) for year in fiscal_years if year <= last})
     notes = []
     if later:
-        notes.append(NO_LATER_FILING.format(years=", ".join(f"FY{year}" for year in later), last=LAST_YEAR))
+        notes.append(NO_LATER_FILING.format(years=", ".join(f"FY{year}" for year in later), last=last))
     if earlier:
-        notes.append(NO_EARLIER_FILING.format(years=", ".join(f"FY{year}" for year in earlier), first=FIRST_YEAR))
+        notes.append(NO_EARLIER_FILING.format(years=", ".join(f"FY{year}" for year in earlier), first=first))
     return years, notes
 
 
@@ -165,7 +203,7 @@ def repeat_search_fallback(deps: AgentDeps, ticker: str | None, fiscal_years: li
     repeat = key in deps.searched
     deps.searched.add(key)
     previous = min(fiscal_years) - 1
-    return [previous] if repeat and previous >= FIRST_YEAR else None
+    return [previous] if repeat and previous >= corpus.first_year() else None
 
 
 @agent.tool

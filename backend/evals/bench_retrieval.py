@@ -33,8 +33,9 @@ from openai import AsyncOpenAI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.assistant.agent import FIRST_YEAR, SEARCH_K, covered_years
+from app.assistant.agent import SEARCH_K, covered_years
 from app.config import settings
+from app.filings.corpus import first_year
 from app.retrieval import retriever
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.retrieval.queries import fetch_passages, keyword_search, semantic_search
@@ -70,7 +71,7 @@ def replay_items(gold: dict) -> list[dict]:
                     repeat = key in searched
                     searched.add(key)
                     previous = min(years) - 1
-                    earlier = [previous] if repeat and previous >= FIRST_YEAR else None
+                    earlier = [previous] if repeat and previous >= first_year() else None
                 tickers = [search["ticker"]] if search.get("ticker") else None
                 evidence = [e for e in question.evidence if not tickers or e.ticker in tickers]
                 if evidence:

@@ -9,7 +9,8 @@ from pathlib import Path
 from openai import AsyncOpenAI
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.assistant.agent import SEARCH_K, covered_years, FIRST_YEAR
+from app.assistant.agent import SEARCH_K, covered_years
+from app.filings.corpus import first_year
 from app.config import settings
 from app.retrieval import queries, retriever
 from app.retrieval.fusion import reciprocal_rank_fusion
@@ -40,7 +41,7 @@ def searches():
                     repeat = key in searched
                     searched.add(key)
                     prev = min(years) - 1
-                    earlier = [prev] if repeat and prev >= FIRST_YEAR else None
+                    earlier = [prev] if repeat and prev >= first_year() else None
                 tickers = [s["ticker"]] if s.get("ticker") else None
                 out.append((r["question_id"], f, r["run"], s["query"], tickers, years or None, earlier))
     return out

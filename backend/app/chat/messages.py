@@ -5,13 +5,8 @@ from pydantic import BaseModel, Field
 
 from app.assistant.outputs import GroundedAnswer
 
-COMPANY_NAMES = {
-    "AAPL": "Apple",
-    "AMZN": "Amazon",
-    "GOOGL": "Alphabet",
-    "MSFT": "Microsoft",
-    "NVDA": "NVIDIA",
-}
+# Re-exported: chat progress labels and project pins import the names from here.
+from app.filings.corpus import COMPANY_NAMES
 
 
 class UIMessage(BaseModel):

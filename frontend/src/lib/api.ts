@@ -18,6 +18,20 @@ export type Pin = {
   created_at: string
 }
 
+export type CoveredCompany = { ticker: string; company: string; fiscal_years: number[] }
+
+export type FilingRequest = {
+  id: string
+  ticker: string
+  fiscal_year: number
+  status: 'queued' | 'running' | 'done' | 'failed'
+  // Safe to show; set when status is failed.
+  error: string | null
+  created_at: string
+}
+
+export type Filings = { companies: CoveredCompany[]; requests: FilingRequest[] }
+
 export const api = {
   listThreads: () => request<Thread[]>('GET', '/threads'),
   createThread: (projectId?: string) =>
@@ -34,4 +48,7 @@ export const api = {
   deleteThread: (threadId: string) => request<void>('DELETE', `/threads/${threadId}`),
   deletePin: (projectId: string, pinId: string) =>
     request<void>('DELETE', `/projects/${projectId}/pins/${pinId}`),
+  listFilings: () => request<Filings>('GET', '/filings'),
+  addFiling: (ticker: string, fiscalYear: number) =>
+    request<Pick<FilingRequest, 'id' | 'ticker' | 'fiscal_year' | 'status'>>('POST', '/filings', { ticker, fiscalYear }),
 }

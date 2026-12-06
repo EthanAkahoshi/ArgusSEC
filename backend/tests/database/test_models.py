@@ -14,6 +14,7 @@ def test_all_tables_registered() -> None:
         "document_chunks",
         "projects",
         "project_pins",
+        "filing_requests",
     }
 
 

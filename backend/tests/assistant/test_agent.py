@@ -12,6 +12,7 @@ from structlog.testing import capture_logs
 
 from app.assistant import agent as agent_module
 from app.assistant.agent import OVER_BUDGET, UNKNOWN_TICKER, AnswerFailed, agent, answer
+from app.filings import corpus
 from app.retrieval import retriever
 from app.retrieval.queries import SourcePassage
 
@@ -140,8 +141,54 @@ def test_unknown_ticker_lists_the_valid_ones_without_touching_retrieval(calls):
     script = Script([search(ticker="Apple")], [search(ticker="AAPL")], draft(SOURCE.chunk_id))
     run(script)
     assert calls == [("search", ["AAPL"], None)]
-    assert UNKNOWN_TICKER in [part.content for part in script.parts(ToolReturnPart)]
+    listed = UNKNOWN_TICKER.format(tickers="AAPL, AMZN, GOOGL, MSFT, NVDA")
+    assert listed in [part.content for part in script.parts(ToolReturnPart)]
     assert not script.retries()
+
+
+@pytest.fixture
+def tesla_added(monkeypatch):
+    """The corpus after a user added Tesla's FY2019 10-K."""
+    monkeypatch.setattr(corpus, "COMPANY_NAMES", {**corpus.COMPANY_NAMES, "TSLA": "Tesla, Inc."})
+    monkeypatch.setattr(corpus, "YEARS", {**corpus.YEARS, "TSLA": [2019]})
+
+
+def test_an_added_company_is_searchable_and_named_to_the_model(calls, tesla_added):
+    script = Script([search(ticker="TSLA", fiscal_years=[2019])], draft(SOURCE.chunk_id))
+    seen = {}
+
+    def model(messages, info: AgentInfo) -> ModelResponse:
+        seen["instructions"] = messages[0].instructions
+        [tool] = [tool for tool in info.function_tools if tool.name == "search_filings"]
+        seen["ticker"] = tool.parameters_json_schema["properties"]["ticker"]["description"]
+        return script(messages, info)
+
+    async def go():
+        with agent.override(model=FunctionModel(model)):
+            return await answer(None, OPENAI, "Tesla revenue?")
+
+    asyncio.run(go())
+    assert calls == [("search", ["TSLA"], [2019])]
+    assert "Microsoft (MSFT), NVIDIA (NVDA) and Tesla, Inc. (TSLA), fiscal years 2019 to 2025" in seen["instructions"]
+    assert "outside these six" in seen["instructions"]
+    assert seen["ticker"] == "Limit the search to one company: AAPL, AMZN, GOOGL, MSFT, NVDA or TSLA."
+
+
+def test_the_original_corpus_keeps_the_original_tool_description(calls):
+    script = Script([search()], draft(SOURCE.chunk_id))
+    seen = {}
+
+    def model(messages, info: AgentInfo) -> ModelResponse:
+        [tool] = [tool for tool in info.function_tools if tool.name == "search_filings"]
+        seen["ticker"] = tool.parameters_json_schema["properties"]["ticker"]["description"]
+        return script(messages, info)
+
+    async def go():
+        with agent.override(model=FunctionModel(model)):
+            return await answer(None, OPENAI, "?")
+
+    asyncio.run(go())
+    assert seen["ticker"] == "Limit the search to one company: AAPL, AMZN, GOOGL, MSFT or NVDA."
 
 
 def test_company_outside_the_filings_can_be_refused_after_one_search(calls):

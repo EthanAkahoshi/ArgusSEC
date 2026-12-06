@@ -4,6 +4,12 @@ services:
     image: document-copilot-api:current
     # api.env, not .env: Compose reads .env itself for ${...} substitution, and the secrets don't belong there.
     env_file: api.env
+    environment:
+      FILINGS_DIR: /srv/filings
+    volumes:
+      # Filings users add save their original page here; Caddy serves the same folder read-only.
+      # The container runs as nobody (65534), so that user must own the host folder.
+      - ./filings:/srv/filings
     restart: unless-stopped
     # No ports: the backend is reachable only through Caddy, never directly on 8000.
 
@@ -17,7 +23,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./www:/srv/www:ro
-      # The 25 original filings, named as on SEC.gov (aapl-20240928.htm).
+      # Original filings, named as on SEC.gov (aapl-20240928.htm): the first 25 plus any users add.
       - ./filings:/srv/filings:ro
       # Certificates live here; losing them would mean re-issuing on every restart.
       - caddy_data:/data
