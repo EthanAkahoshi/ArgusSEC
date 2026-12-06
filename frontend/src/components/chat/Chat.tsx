@@ -38,10 +38,11 @@ type Props = {
 
 type Selection = { messageId: string; number: number }
 
-// The chat is a centred 680px column. From 1040px an answer with a chart splits: 60% for its text,
-// a 2rem gap, 40% for the chart. From 1280px an answer without one keeps its text centred and puts
-// its sources in the free space to the right. Narrower (or with the source panel open) the chart
-// drops below its answer. Class names are written out in full because Tailwind only finds literal ones.
+// The chat is a centred 680px column. From 1040px, once any answer in the thread has a chart, the whole
+// conversation (questions, answers, composer) moves left as one 60% column and the right 40% holds each
+// answer's chart, sources and saved figures. Without a chart, from 1280px an answer stays centred with its
+// sources to the right. Narrower (or with the source panel open) the chart drops below its answer.
+// Class names are written out in full because Tailwind only finds literal ones.
 const COLUMN = '@[1040px]:w-[calc(60%-2rem)]'
 
 export default function Chat({ threadId, initialMessages, onFinish, project, firstQuestion, onFirstQuestionSent }: Props) {
@@ -117,6 +118,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   const selectedCitations = selectedMessage ? (citationData(selectedMessage)?.citations ?? []) : []
   const failure = status === 'error' && error ? failureNotice(error, failureReason(last)) : null
   const lastAnswer = messages.findLast((message) => message.role === 'assistant')
+  const wide = messages.some((message) => message.role === 'assistant' && !!citationData(message)?.chart)
   const panelOpen = selection !== null && selectedCitations.some((citation) => citation.number === selection.number)
 
   return (
@@ -126,7 +128,14 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
           {messages.length === 0 && !firstQuestion ? (
             <EmptyState onAsk={send} />
           ) : (
-            <div className={'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1600px] @[1040px]:[&>*]:w-full @[1040px]:[&>*]:max-w-[680px] @[1040px]:[&>*]:self-center'}>
+            <div
+              className={cn(
+                'mx-auto flex max-w-[680px] flex-col gap-4 px-6 py-8 @[1040px]:max-w-[1600px]',
+                wide
+                  ? '@[1040px]:[&>*]:w-[calc(60%-2rem)]'
+                  : '@[1040px]:[&>*]:w-full @[1040px]:[&>*]:max-w-[680px] @[1040px]:[&>*]:self-center',
+              )}
+            >
               {project && (
                 <Link
                   to={`/projects/${project.id}`}
@@ -136,16 +145,11 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                   {project.name}
                 </Link>
               )}
-              {messages.map((message, i) => {
+              {messages.map((message) => {
                 if (message.role === 'user') {
-                  // A question moves left with its answer when that answer has a chart, so the chart never covers it.
-                  const next = messages[i + 1]
-                  const split = next?.role === 'assistant' && !!citationData(next)?.chart && !(busy && next === last)
                   return (
-                    <div key={message.id} className={cn('flex flex-col', split && '@[1040px]:max-w-none!')}>
-                      <div className={cn('flex flex-col', split && COLUMN)}>
-                        <div className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">{messageText(message)}</div>
-                      </div>
+                    <div key={message.id} className="flex flex-col">
+                      <div className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">{messageText(message)}</div>
                     </div>
                   )
                 }
@@ -163,7 +167,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                     {saved && <SavedFigures project={project} pins={pins} />}
                   </>
                 )
-                if (!chart) {
+                if (!wide) {
                   return (
                     <div
                       key={message.id}
@@ -179,7 +183,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                 return (
                   <div
                     key={message.id}
-                    className="flex flex-col gap-4 @[1040px]:max-w-none! @[1040px]:flex-row @[1040px]:items-start @[1040px]:gap-8"
+                    className="flex flex-col gap-4 @[1040px]:w-full! @[1040px]:flex-row @[1040px]:items-start @[1040px]:gap-8"
                   >
                     <div className={cn('flex min-w-0 flex-col gap-4', COLUMN)}>
                       <AssistantMessage message={message} running={running} selected={selected} onSelect={select} />
@@ -229,7 +233,15 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
             </div>
           )}
         </div>
-        <Composer onSend={send} busy={busy} onStop={handleStop} />
+        {wide ? (
+          <div className="mx-auto w-full @[1040px]:max-w-[1600px] @[1040px]:px-6 @[1040px]:[&_form]:max-w-none @[1040px]:[&_form]:px-0">
+            <div className={COLUMN}>
+              <Composer onSend={send} busy={busy} onStop={handleStop} />
+            </div>
+          </div>
+        ) : (
+          <Composer onSend={send} busy={busy} onStop={handleStop} />
+        )}
       </div>
       {panelOpen && (
         <SourcePanel
