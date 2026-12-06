@@ -15,6 +15,7 @@ def test_all_tables_registered() -> None:
         "projects",
         "project_pins",
         "project_chart_pins",
+        "filing_requests",
     }
 
 

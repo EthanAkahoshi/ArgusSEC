@@ -14,5 +14,6 @@ os.environ.update(
         "DATABASE_URL": "postgresql://u:p@localhost:5432/db",
         "OPENAI_API_KEY": "sk-test",
         "ALLOWED_ORIGINS": "http://localhost:5173",
+        "SEC_USER_AGENT": "Test test@example.com",
     }
 )

@@ -829,6 +829,15 @@ chunking = [
     { name = "tree-sitter-python" },
     { name = "tree-sitter-typescript" },
 ]
+chunking-openai = [
+    { name = "semchunk" },
+    { name = "tiktoken" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-c" },
+    { name = "tree-sitter-javascript" },
+    { name = "tree-sitter-python" },
+    { name = "tree-sitter-typescript" },
+]
 
 [[package]]
 name = "docling-ibm-models"
@@ -903,6 +912,12 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+format-html = [
+    { name = "beautifulsoup4" },
+]
+format-markdown = [
+    { name = "marko" },
+]
 standard = [
     { name = "accelerate" },
     { name = "beautifulsoup4" },
@@ -949,8 +964,11 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "docling-core", extra = ["chunking-openai"] },
+    { name = "docling-slim", extra = ["format-html", "format-markdown"] },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "huggingface-hub" },
     { name = "openai" },
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
@@ -974,8 +992,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
+    { name = "docling-core", extras = ["chunking-openai"], specifier = "==2.105.0" },
+    { name = "docling-slim", extras = ["format-html", "format-markdown"], specifier = "==2.143.1" },
     { name = "fastapi", specifier = "==0.162.0" },
     { name = "httpx", specifier = "==0.28.1" },
+    { name = "huggingface-hub", specifier = "==1.33.0" },
     { name = "openai", specifier = "==3.39.0" },
     { name = "pgvector", specifier = "==0.5.1" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.6" },

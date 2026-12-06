@@ -1,0 +1,56 @@
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+from pydantic import AliasChoices, BaseModel, Field, StringConstraints, field_validator
+
+from app.api.chat import Engine, OpenAIClient, User
+from app.database import filings
+from app.filings import corpus, ingest
+
+router = APIRouter()
+
+# EDGAR tickers are letters plus a class suffix (BRK.B); anything else never reaches EDGAR.
+# The pattern runs before to_upper, so it takes either case.
+Ticker = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z.]{1,6}$")
+]
+# EDGAR's full-text era starts in 2001; earlier 10-Ks are plain text the converter can't read well.
+FIRST_FISCAL_YEAR = 2001
+
+
+class NewFiling(BaseModel):
+    ticker: Ticker
+    fiscal_year: int = Field(validation_alias=AliasChoices("fiscalYear", "fiscal_year"))
+
+    @field_validator("fiscal_year")
+    @classmethod
+    def plausible_year(cls, year: int) -> int:
+        # A fiscal year can end late in the calendar year, so its 10-K may not exist until next year.
+        if not FIRST_FISCAL_YEAR <= year <= datetime.now(UTC).year:
+            raise ValueError(f"must be between {FIRST_FISCAL_YEAR} and this year")
+        return year
+
+
+def covered() -> list[dict[str, Any]]:
+    return [
+        {"ticker": ticker, "company": corpus.COMPANY_NAMES.get(ticker, ticker), "fiscal_years": corpus.YEARS[ticker]}
+        for ticker in corpus.tickers()
+    ]
+
+
+@router.get("/filings")
+async def list_filings(user: User, engine: Engine) -> dict[str, Any]:
+    return {"companies": covered(), "requests": await filings.recent_requests(engine, user.id)}
+
+
+@router.post("/filings", status_code=202)
+async def add_filing(
+    body: NewFiling, user: User, engine: Engine, openai: OpenAIClient, background: BackgroundTasks
+) -> dict[str, Any]:
+    try:
+        request_id = await filings.create_request(engine, user.id, body.ticker, body.fiscal_year)
+    except filings.Refused as refused:
+        raise HTTPException(refused.status_code, str(refused)) from refused
+    background.add_task(ingest.run_request, engine, openai, request_id, body.ticker, body.fiscal_year)
+    return {"id": request_id, "ticker": body.ticker, "fiscal_year": body.fiscal_year, "status": "queued"}

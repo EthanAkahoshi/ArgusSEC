@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { FileText, Plus, Trash2 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,10 @@ export default function Sidebar({ threads, projects, projectsAvailable, onNewPro
         <Plus className="size-4" aria-hidden="true" />
         New chat
       </Link>
+      <NavLink to="/documents" className={(state) => cn(itemClass(state), 'flex items-center gap-2')}>
+        <FileText className="size-4" aria-hidden="true" />
+        Documents
+      </NavLink>
       <nav aria-label="Projects and chats" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         <div className={LABEL}>Projects</div>
         {projects.map((project) => (

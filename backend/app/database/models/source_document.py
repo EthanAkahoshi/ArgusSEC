@@ -16,6 +16,8 @@ class SourceDocument(Base):
     # Natural key from SEC EDGAR; lets ingestion re-run without creating duplicates.
     accession_number: Mapped[str] = mapped_column(Text, unique=True)
     ticker: Mapped[str] = mapped_column(Text, index=True)
+    # The name EDGAR gives, for filings users add; the original five use short names in code.
+    company: Mapped[str | None] = mapped_column(Text)
     cik: Mapped[str] = mapped_column(Text)
     form: Mapped[str] = mapped_column(Text)
     fiscal_year: Mapped[int] = mapped_column(Integer, index=True)

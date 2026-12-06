@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     # NoDecode: accept a plain comma-separated string instead of JSON.
     ALLOWED_ORIGINS: Annotated[list[str], NoDecode]
+    # SEC EDGAR refuses requests without a contact: "Name email@example.com" (sec.gov/os/accessing-edgar-data).
+    SEC_USER_AGENT: str
+    # Where added filings' original pages go, for the source panel (Caddy serves it as /filings/).
+    # Unset in local dev: the filing is still searchable, its page just isn't shown.
+    FILINGS_DIR: Path | None = None
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod

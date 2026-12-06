@@ -99,8 +99,13 @@ def or_tsquery(query: str):
     ).cast(TSQUERY)
 
 
-# shortcut: stats load once per process, so a re-ingest needs a restart; move to app.state if ingest ever runs in-process.
+# Loaded once per process; an added filing calls forget_corpus_stats. An offline re-ingest needs a restart.
 _stats: CorpusStats | None = None
+
+
+def forget_corpus_stats() -> None:
+    global _stats
+    _stats = None
 
 
 async def corpus_stats(connection: AsyncConnection) -> CorpusStats:

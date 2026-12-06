@@ -18,6 +18,9 @@ from sqlalchemy.dialects.postgresql import insert
 from app.config import settings
 from app.database.models import DocumentChunk, SourceDocument
 
+# Shared with the app, which adds filings users ask for the same way.
+from app.filings.ingest import chunk_row
+
 CHUNKS_DIR = Path(__file__).resolve().parents[2] / "data" / "chunks"
 # 50 chunks x 512 tokens max stays under a new account's 40,000 tokens-per-minute limit per request.
 BATCH_SIZE = 50
@@ -68,26 +71,6 @@ def embed(client: OpenAI, texts: list[str]) -> list[list[float]]:
             raise ValueError(f"Expected {settings.OPENAI_EMBEDDING_DIMENSIONS}-dimension embeddings")
         vectors.extend(embeddings)
     return vectors
-
-
-def chunk_row(chunk: Chunk, document: Any, embedding: list[float]) -> dict[str, Any]:
-    return {
-        "document_id": document.id,
-        "chunk_index": chunk["chunk_index"],
-        "section": chunk["section"],
-        "page": chunk["page"],
-        "content": chunk["content"],
-        "token_count": chunk["token_count"],
-        "embedding": embedding,
-        # Core inserts use the column name; `meta` is only the ORM attribute name.
-        "metadata": {
-            "ticker": document.ticker,
-            "fiscal_year": document.fiscal_year,
-            "filing_date": document.filing_date.isoformat(),
-            "form": document.form,
-            "accession_number": document.accession_number,
-        },
-    }
 
 
 def upsert_statement(rows: list[dict[str, Any]]) -> Insert:

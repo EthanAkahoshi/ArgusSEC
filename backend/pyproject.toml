@@ -4,8 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic==1.20.1",
+    "docling-core[chunking-openai]==2.105.0",
+    "docling-slim[format-html,format-markdown]==2.143.1",
     "fastapi==0.162.0",
     "httpx==0.28.1",
+    "huggingface-hub==1.33.0",
     "openai==3.39.0",
     "pgvector==0.5.1",
     "psycopg[binary]==3.3.6",

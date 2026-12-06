@@ -79,7 +79,14 @@ INSTRUCTION_EDITS = {
 
 
 def instructions() -> str:
-    text = (Path(app_agent.__file__).parent / "instructions.md").read_text(encoding="utf-8")
+    # Rendered for the original five companies, which INSTRUCTION_EDITS replaces by name.
+    text = app_agent.INSTRUCTIONS.format(
+        companies="Apple (AAPL), Amazon (AMZN), Alphabet (GOOGL), Microsoft (MSFT) and NVIDIA (NVDA)",
+        names="Apple, Amazon, Alphabet, Microsoft and NVIDIA",
+        count="five",
+        first_year=2021,
+        last_year=2025,
+    )
     for old, new in INSTRUCTION_EDITS.items():
         assert old in text, f"instructions.md changed; update INSTRUCTION_EDITS: {old[:60]}"
         text = text.replace(old, new)
