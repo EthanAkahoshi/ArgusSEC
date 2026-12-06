@@ -287,3 +287,55 @@ def test_delete_thread_removes_it_for_its_owner_only(client):
     assert client.delete(url).status_code == 204
     assert client.get("/threads").json() == []
     assert client.delete(url).status_code == 404
+
+
+CHART = {"title": "Revenue", "unit": "USD millions", "bars": [{"label": "AWS", "value": 1.0, "citation": 1}]}
+
+
+def add_message(db, thread_id, role="assistant", chart=CHART):
+    parts = [{"type": "data-citations", "id": "citations", "data": {"citations": [], "chart": chart}}]
+    row = {"id": str(uuid.uuid4()), "thread_id": thread_id, "role": role, "parts": parts}
+    db.tables.setdefault("chat_messages", []).append(row)
+    return row
+
+
+def test_chart_pin_copies_the_stored_chart(client, db):
+    url = f"/projects/{new_project(client)['id']}/charts"
+    thread = client.post("/threads").json()
+    message = add_message(db, thread["id"])
+
+    response = client.post(url, json={"messageId": message["id"], "chart": {"title": "Forged"}})
+
+    assert response.status_code == 201
+    pin = response.json()
+    assert set(pin) == set(projects.CHART_PIN_FIELDS)
+    assert (pin["chart"], pin["thread_id"], pin["message_id"]) == (CHART, thread["id"], message["id"])
+    assert client.post(url, json={"messageId": message["id"]}).json()["id"] == pin["id"]
+    second = client.post(url, json={"messageId": add_message(db, thread["id"])["id"]}).json()
+    assert [p["id"] for p in client.get(url).json()] == [second["id"], pin["id"]]
+
+    assert client.delete(f"{url}/{pin['id']}").status_code == 204
+    assert [p["id"] for p in client.get(url).json()] == [second["id"]]
+
+
+def test_chart_pin_rejects_other_users_and_chartless_answers(client, db):
+    project = new_project(client)
+    url = f"/projects/{project['id']}/charts"
+    thread = client.post("/threads").json()
+    message = add_message(db, thread["id"])
+    pin = client.post(url, json={"messageId": message["id"]}).json()
+
+    assert client.post(url, json={"messageId": str(uuid.uuid4())}).status_code == 404
+    # A user message's parts come from the browser, so a chart there is never trusted.
+    forged = add_message(db, thread["id"], role="user")
+    assert client.post(url, json={"messageId": forged["id"]}).status_code == 404
+    chartless = add_message(db, thread["id"], chart=None)
+    assert client.post(url, json={"messageId": chartless["id"]}).status_code == 422
+
+    as_bob()
+    assert client.get(url).status_code == 404
+    assert client.post(url, json={"messageId": message["id"]}).status_code == 404
+    assert client.delete(f"{url}/{pin['id']}").status_code == 404
+    own = client.post("/projects", json={"name": "Bob's"}).json()
+    response = client.post(f"/projects/{own['id']}/charts", json={"messageId": message["id"]})
+    assert response.status_code == 404

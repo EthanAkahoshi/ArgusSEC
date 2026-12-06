@@ -14,7 +14,7 @@ import SourcePanel from '@/components/chat/SourcePanel'
 import SourcesCard from '@/components/chat/SourcesCard'
 import StatusTimeline from '@/components/chat/StatusTimeline'
 import { Button } from '@/components/ui/button'
-import { api, type Pin, type Project } from '@/lib/api'
+import { api, type ChartPin, type Pin, type Project } from '@/lib/api'
 import { type Citation, citationData, type CopilotMessage, failureReason, messageText } from '@/lib/chat-types'
 import { env } from '@/lib/env'
 import { failureNotice } from '@/lib/failures'
@@ -55,6 +55,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   const [stopped, setStopped] = useState(false)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [pins, setPins] = useState<Pin[]>([])
+  const [chartPins, setChartPins] = useState<ChartPin[]>([])
   const projectId = project?.id ?? null
   const bottomRef = useRef<HTMLDivElement>(null)
   const busy = status === 'submitted' || status === 'streaming'
@@ -89,6 +90,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
   // The saved card is a convenience, so a failed load just shows it empty.
   useEffect(() => {
     if (projectId) api.listPins(projectId).then(setPins, () => setPins([]))
+    if (projectId) api.listChartPins(projectId).then(setChartPins, () => setChartPins([]))
   }, [projectId])
 
   function savePin(pin: Pin) {
@@ -104,6 +106,12 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
     savePin(await api.createPin(projectId, { chunkId: citation.chunk_id, quote: citation.quote, threadId }))
   }
 
+  async function pinChart(messageId: string) {
+    if (!projectId) return
+    const pin = await api.createChartPin(projectId, messageId)
+    setChartPins((current) => (current.some((saved) => saved.id === pin.id) ? current : [pin, ...current]))
+  }
+
   function retry() {
     setStopped(false)
     regenerate()
@@ -114,6 +122,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
     setStopped(true)
   }
 
+  const sourcePin = projectId ? { isPinned, onPin: pinCitation } : undefined
   const selectedMessage = messages.find((message) => message.id === selection?.messageId)
   const selectedCitations = selectedMessage ? (citationData(selectedMessage)?.citations ?? []) : []
   const failure = status === 'error' && error ? failureNotice(error, failureReason(last)) : null
@@ -163,7 +172,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                 const side = !running && (citations.length > 0 || saved) && (
                   <>
                     {/* Wide screens only: on a phone these would push the next question far down. */}
-                    {citations.length > 0 && <SourcesCard citations={citations} selected={selected} onSelect={select} />}
+                    {citations.length > 0 && <SourcesCard citations={citations} selected={selected} onSelect={select} pin={sourcePin} />}
                     {saved && <SavedFigures project={project} pins={pins} />}
                   </>
                 )
@@ -196,12 +205,17 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                             selected={selected}
                             onSelect={select}
                             pin={projectId ? { isPinned: (number) => isPinned(byNumber(number)), onPin: (number) => pinCitation(byNumber(number)) } : undefined}
+                            pinChart={
+                              projectId
+                                ? { isPinned: chartPins.some((saved) => saved.message_id === message.id), onPin: () => pinChart(message.id) }
+                                : undefined
+                            }
                           />
                         )}
                         {/* Wide screens only: on a phone these would push the next question far down. */}
                         {citations.length > 0 && (
                           <div className="hidden @[1040px]:block">
-                            <SourcesCard citations={citations} selected={selected} onSelect={select} />
+                            <SourcesCard citations={citations} selected={selected} onSelect={select} pin={sourcePin} />
                           </div>
                         )}
                         {saved && (

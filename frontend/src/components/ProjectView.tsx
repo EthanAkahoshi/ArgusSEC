@@ -2,11 +2,12 @@ import { Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import ColumnChart from '@/components/chat/ColumnChart'
 import Composer from '@/components/chat/Composer'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { api, type Pin, type Project, type Thread } from '@/lib/api'
+import { api, type ChartPin, type Pin, type Project, type Thread } from '@/lib/api'
 
 const NOTES_SAVE_DELAY_MS = 800
 
@@ -21,6 +22,7 @@ type Props = {
 export default function ProjectView({ projectId, threads, onChanged, onAsk }: Props) {
   const [project, setProject] = useState<Project | null>(null)
   const [pins, setPins] = useState<Pin[]>([])
+  const [chartPins, setChartPins] = useState<ChartPin[]>([])
   const [name, setName] = useState('')
   const [notes, setNotes] = useState('')
   const [unavailable, setUnavailable] = useState(false)
@@ -40,6 +42,8 @@ export default function ProjectView({ projectId, threads, onChanged, onAsk }: Pr
       },
       () => setUnavailable(true),
     )
+    // Loaded apart so a failure here still shows the rest of the project.
+    api.listChartPins(projectId).then(setChartPins, () => setChartPins([]))
   }, [projectId])
 
   async function save(changes: { name?: string; notes?: string }): Promise<boolean> {
@@ -85,6 +89,15 @@ export default function ProjectView({ projectId, threads, onChanged, onAsk }: Pr
       setPins((current) => current.filter((pin) => pin.id !== pinId))
     } catch {
       setSaveError("Couldn't remove that pin. Try again in a moment.")
+    }
+  }
+
+  async function removeChartPin(pinId: string) {
+    try {
+      await api.deleteChartPin(projectId, pinId)
+      setChartPins((current) => current.filter((pin) => pin.id !== pinId))
+    } catch {
+      setSaveError("Couldn't remove that chart. Try again in a moment.")
     }
   }
 
@@ -178,6 +191,33 @@ export default function ProjectView({ projectId, threads, onChanged, onAsk }: Pr
                   ))}
                   {pins.length === 0 && (
                     <p className="m-0 text-sm text-muted-foreground">Pin a passage from a chat's source panel to keep it here.</p>
+                  )}
+                </div>
+              </section>
+              <section>
+                <h2 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Pinned visuals</h2>
+                <div className="flex flex-col gap-2">
+                  {chartPins.map((pin) => (
+                    <article key={pin.id} className="rounded-lg border p-3 text-sm">
+                      <div className="mb-3 flex items-start justify-between gap-2">
+                        <p className="m-0 font-medium">
+                          {pin.chart.title}
+                          <span className="block text-[13px] font-normal text-muted-foreground">{pin.chart.unit}</span>
+                        </p>
+                        <Button variant="ghost" size="icon-lg" aria-label={`Remove chart ${pin.chart.title}`} onClick={() => removeChartPin(pin.id)}>
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      </div>
+                      <ColumnChart chart={pin.chart} />
+                      {pin.thread_id && (
+                        <Link to={`/chat/${pin.thread_id}`} className="mt-2 inline-block text-[13px] text-primary hover:text-foreground">
+                          Open the chat
+                        </Link>
+                      )}
+                    </article>
+                  ))}
+                  {chartPins.length === 0 && (
+                    <p className="m-0 text-sm text-muted-foreground">Pin a chart from an answer in this project to keep it here.</p>
                   )}
                 </div>
               </section>

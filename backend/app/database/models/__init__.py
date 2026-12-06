@@ -6,6 +6,7 @@ from app.database.models.document_chunk import DocumentChunk
 from app.database.models.message_citation import MessageCitation
 from app.database.models.profile import Profile
 from app.database.models.project import Project
+from app.database.models.project_chart_pin import ProjectChartPin
 from app.database.models.project_pin import ProjectPin
 from app.database.models.source_document import SourceDocument
 
@@ -17,6 +18,7 @@ __all__ = [
     "MessageCitation",
     "Profile",
     "Project",
+    "ProjectChartPin",
     "ProjectPin",
     "SourceDocument",
 ]
