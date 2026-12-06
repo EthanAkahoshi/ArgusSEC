@@ -26,6 +26,8 @@ Measured on questions the system was never tuned on, unless a row says otherwise
 | **p95 latency** (dev questions) | **−31%** (10.8s → 7.4s) |
 | **Input tokens per answer** (dev questions, same change) | **−13%** (12,310 → 10,702 mean), so each answer costs less as well as arriving sooner |
 
+**More accurate, faster and cheaper at once.** The latency and token rows come from the same set of changes that raised dev accuracy from 90% to 96–100%: p95 latency fell 31% and input tokens per answer fell 13% while answers got more accurate. Usually one of those is traded for another. The token cut is about twice the run-to-run noise (identical code varied by ~6%), so it's a real but modest saving, a side effect of the accuracy work rather than a dedicated cost optimization.
+
 How each number was produced, including its limits, is in [docs/metrics-summary.md](docs/metrics-summary.md). Every figure traces back to a run file in [backend/evals/runs/](backend/evals/runs/).
 
 ## What makes it different
