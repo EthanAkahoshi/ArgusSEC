@@ -2,6 +2,7 @@ import { BarChart3, Check, Pin } from 'lucide-react'
 import { useState } from 'react'
 
 import ColumnChart from '@/components/chat/ColumnChart'
+import { shownInBillions } from '@/lib/chart'
 import { Button } from '@/components/ui/button'
 import type { ChartData } from '@/lib/chat-types'
 
@@ -46,9 +47,9 @@ export default function ChartBox({ chart, selected, onSelect, pin, pinChart }: P
         <>
           <div>
             <p className="m-0 text-sm font-medium">{chart.title}</p>
-            <p className="m-0 text-xs text-muted-foreground">{chart.unit}</p>
+            <p className="m-0 text-xs text-muted-foreground">{shownInBillions(chart).unit}</p>
           </div>
-          <ColumnChart chart={chart} selected={selected} onSelect={onSelect} />
+          <ColumnChart chart={shownInBillions(chart)} selected={selected} onSelect={onSelect} />
           {pinChart && (
             <Button variant="outline" className="h-9 w-fit" disabled={pinChart.isPinned} onClick={() => tryPin(pinChart.onPin)}>
               {pinChart.isPinned ? <Check aria-hidden="true" /> : <Pin aria-hidden="true" />}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import ColumnChart from '@/components/chat/ColumnChart'
+import { shownInBillions } from '@/lib/chart'
 import Composer from '@/components/chat/Composer'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -202,13 +203,13 @@ export default function ProjectView({ projectId, threads, onChanged, onAsk }: Pr
                       <div className="mb-3 flex items-start justify-between gap-2">
                         <p className="m-0 font-medium">
                           {pin.chart.title}
-                          <span className="block text-[13px] font-normal text-muted-foreground">{pin.chart.unit}</span>
+                          <span className="block text-[13px] font-normal text-muted-foreground">{shownInBillions(pin.chart).unit}</span>
                         </p>
                         <Button variant="ghost" size="icon-lg" aria-label={`Remove chart ${pin.chart.title}`} onClick={() => removeChartPin(pin.id)}>
                           <Trash2 aria-hidden="true" />
                         </Button>
                       </div>
-                      <ColumnChart chart={pin.chart} />
+                      <ColumnChart chart={shownInBillions(pin.chart)} />
                       {pin.thread_id && (
                         <Link to={`/chat/${pin.thread_id}`} className="mt-2 inline-block text-[13px] text-primary hover:text-foreground">
                           Open the chat
