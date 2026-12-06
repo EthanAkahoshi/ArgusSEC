@@ -61,9 +61,9 @@ The full log of iterations, including the ones that failed, is in [docs/improvem
 
 ## Screenshots
 
-| Start screen | Projects with notes and pinned passages |
+| Start screen | A project with notes, pinned passages and a pinned chart |
 |---|---|
-| ![Start screen with suggested questions and the covered filings](docs/images/home.png) | ![A project page with notes, its chats, and a pinned passage from Apple's 10-K](docs/images/project.png) |
+| ![Start screen with suggested questions and the covered filings](docs/images/home.png) | ![A project page with notes, its chat, two pinned passages from Apple's 10-Ks and a pinned chart comparing Amazon and NVIDIA revenue in billions](docs/images/project-pinned.png) |
 
 ## How it works
 
