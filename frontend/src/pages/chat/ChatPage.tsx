@@ -6,6 +6,7 @@ import EmptyState from '@/components/chat/EmptyState'
 import ThreadView from '@/components/chat/ThreadView'
 import ProjectView from '@/components/ProjectView'
 import Sidebar from '@/components/Sidebar'
+import UserBadge from '@/components/UserBadge'
 import { api, type Project, type Thread } from '@/lib/api'
 
 export default function ChatPage() {
@@ -70,8 +71,9 @@ export default function ChatPage() {
     <div className="flex h-svh">
       <Sidebar threads={threads} projects={projects} projectsAvailable={projectsAvailable} onNewProject={newProject} onDeleteThread={deleteChat} />
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-14 items-center border-b px-6 text-[13px] text-muted-foreground">
-          10-K filings: Apple, Amazon, Alphabet, Microsoft, NVIDIA · FY2021–25
+        <header className="flex min-h-14 items-center justify-between gap-4 border-b px-6 text-[13px] text-muted-foreground">
+          <span className="min-w-0 truncate">10-K filings: Apple, Amazon, Alphabet, Microsoft, NVIDIA · FY2021–25</span>
+          <UserBadge />
         </header>
         {error && (
           <p role="alert" className="m-0 px-6 pt-3 text-sm text-destructive">
