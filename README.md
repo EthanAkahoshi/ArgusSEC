@@ -1,15 +1,15 @@
-# Document Copilot
+# ArgusSEC: Document Copilot
 
-**An AI research assistant that answers questions about SEC filings, with every figure cited to the exact passage it came from.**
+**An AI research assistant that answers questions about SEC filings and your own PDFs, with every figure cited to the exact passage it came from.**
 
-Ask *"How did Microsoft's cloud revenue change from 2022 to 2024?"* and it searches the filings, reads the relevant passages, does the arithmetic, and streams back an answer where each number links to its quoted source. If it can't verify an answer against the filings, it says so instead of guessing.
+Ask *"How did Microsoft's cloud revenue change from 2022 to 2024?"* and it searches the filings, reads the relevant passages, does the arithmetic, and streams back an answer where each number links to its quoted source. When the answer compares figures, it offers a chart built only from cited numbers. If it can't verify an answer against the filings, it says so instead of guessing.
 
 **Live:** [argus.argussec.org](https://argus.argussec.org). It's invite-only; demo access is available on request.
 
 **Stack:** Python · FastAPI · PydanticAI · React · TypeScript · PostgreSQL (pgvector + full-text search) · Supabase · OpenAI · Docker · AWS EC2
 
 ![An answer comparing risk factors across five companies, with numbered citations; the source panel shows the quoted sentence highlighted in Apple's FY2025 10-K](docs/images/answer-with-sources.png)
-*Each numbered chip is a citation. Clicking one opens the filing with the quoted text highlighted in context.*
+*Each numbered chip is a citation. Clicking one opens the original filing page, scrolled to the quoted text and highlighted.*
 
 ---
 
@@ -50,6 +50,15 @@ The agent gets a specific reason and retries. If it still can't produce a verifi
 
 The full log of iterations, including the ones that failed, is in [docs/improvements.md](docs/improvements.md).
 
+## Features
+
+- **Cited answers:** every figure carries a numbered source; hovering shows the quote, clicking opens it.
+- **The original page, highlighted:** the source panel shows the real 10-K page (or PDF page) scrolled to the quote, with the quoted table row or paragraph highlighted. Matching was checked on all 25 filings: 500/500 sampled figure rows and 494/500 sentences found.
+- **Verified charts:** answers that compare figures offer a column chart. A chart is kept only if every bar's value is written in the quote it cites; otherwise it's dropped and the answer stands on its own.
+- **Your own PDFs, private to you:** upload any text-based PDF; it's extracted page by page, chunked, embedded, and searched alongside the filings. Only the uploader can search, read, cite or download it.
+- **Projects:** group chats, keep notes, and pin passages and whole charts from answers; pins survive deleting the chat.
+- **Readable figures:** amounts are stated in billions ($16.4 billion) and lists of figures render as a card grouped by company. The validator still checks them against the filing's own millions.
+
 ## Screenshots
 
 | Start screen | Projects with notes and pinned passages |
@@ -61,22 +70,27 @@ The full log of iterations, including the ones that failed, is in [docs/improvem
 ```mermaid
 flowchart LR
     U[Analyst in browser] -->|question| FE[React app]
+    U -->|upload PDF| FE
+    FE -->|PDF| ING[Extract per page, chunk, embed]
+    ING --> PG
     FE -->|streaming request| API[FastAPI]
     API --> AG[PydanticAI agent]
     AG -->|search / read| R[Hybrid retrieval]
-    R --> PG[(Postgres: pgvector + full-text, 25 10-K filings)]
+    R --> PG[(Postgres: pgvector + full-text, 25 shared 10-Ks + each user's private PDFs)]
     AG -->|draft answer| V{Citation validator}
     V -->|rejected, with reason| AG
     V -->|verified| API
     API -->|answer + citations| FE
 ```
 
-Corpus: 25 annual reports (10-Ks) from Apple, Microsoft, NVIDIA, Amazon and Alphabet, fiscal years 2021–2025, split into 4,365 passages.
+Shared corpus: 25 annual reports (10-Ks) from Apple, Microsoft, NVIDIA, Amazon and Alphabet, fiscal years 2021–2025, split into 4,365 passages. Each user can add private PDFs on top.
 
 ## Engineering
 
-- **Full stack:** streaming chat API, user accounts (Supabase Auth), private projects with notes and pinned sources, a database schema with migrations (Alembic), and a React UI with a source panel showing each quote in context.
-- **Tests:** about 330 pytest tests, plus ruff linting.
+- **Full stack:** streaming chat API, user accounts (Supabase Auth), private projects with notes and pinned passages and charts, a database schema with migrations (Alembic), and a React UI with a source panel showing each quote on the original page.
+- **Per-user document isolation:** one SQL filter decides which documents a user may read, and every path to document text uses it (vector search, BM25, the agent's read tools, pins). Supabase row-level security enforces the same rule underneath, so another user's PDF reads as unknown even by id.
+- **Safe uploads:** 20 MB / 300-page caps, PDF signature check, encrypted and scanned PDFs refused, extraction in a separate process with a timeout, files stored under random ids outside the web root and served only to their owner.
+- **Tests:** about 465 pytest tests, plus ruff linting.
 - **Deployment:**
   - Docker on AWS EC2 behind Caddy, with automatic HTTPS.
   - Invite-only access through Supabase Auth.
@@ -94,7 +108,8 @@ Corpus: 25 annual reports (10-Ks) from Apple, Microsoft, NVIDIA, Amazon and Alph
 - **LLM grading:** FinanceBench answers and citation support were graded by an LLM, checked against planted controls, not by hand.
 - **FinanceBench run on a copy of retrieval:** it used an in-memory copy of the app's retrieval, not the deployed database, one run per question.
 - **Not proven on real users:** the client brief is fictional, and the deployment is an invite-only pilot.
-- **No per-user rate limits yet.** Invite-only access is the current cost control.
+- **No per-user limit on questions yet.** Uploads have daily and total caps; invite-only access is the main cost control.
+- **PDF extraction is text-only:** tables lose their structure and scanned PDFs (no text layer) aren't supported, since OCR doesn't fit the small server.
 
 ## Repo guide
 
@@ -128,5 +143,7 @@ cd frontend && pnpm install && pnpm dev
 ```
 
 To fetch the sample filings from SEC EDGAR, set `USER_AGENT` at the top of `data/download.py`, then run `uv run data/download.py`. Downloaded files are gitignored.
+
+PDF uploads need `UPLOADS_DIR` set in `backend/.env` (a folder the API can write to).
 
 Tests: `cd backend && uv run pytest -m "not integration"`.
