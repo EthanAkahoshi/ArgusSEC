@@ -6,9 +6,11 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
 from pydantic import AliasChoices, BaseModel, Field, StringConstraints, field_validator
 
 from app.api.chat import Engine, OpenAIClient, User
-from app.database import filings
+from app.config import settings
+from app.database import filings, uploads
 from app.filings import corpus, ingest
 from app.retrieval import queries
+from app.uploads.ingest import pdf_path
 
 router = APIRouter()
 
@@ -44,7 +46,8 @@ def covered(years: corpus.Years) -> list[dict[str, Any]]:
 @router.get("/filings")
 async def list_filings(user: User, engine: Engine) -> dict[str, Any]:
     """companies: what this user's answers cover. shared: the corpus everyone has.
-    documents: the filings this user added, which only they can see."""
+    documents: the filings this user added, which only they can see. uploads: their PDFs.
+    The requests lists say how recent additions went."""
     own = await filings.own_documents(engine, user.id)
     years = corpus.merged([(document["ticker"], document["fiscal_year"]) for document in own])
     return {
@@ -52,6 +55,8 @@ async def list_filings(user: User, engine: Engine) -> dict[str, Any]:
         "shared": covered(corpus.YEARS),
         "documents": own,
         "requests": await filings.recent_requests(engine, user.id),
+        "uploads": await uploads.own_uploads(engine, user.id),
+        "upload_requests": await uploads.recent_uploads(engine, user.id),
     }
 
 
@@ -74,5 +79,8 @@ async def delete_document(document_id: uuid.UUID, user: User, engine: Engine) ->
     # The owner filter in the delete is the guard: shared, missing and not-yours are all 404.
     if not await filings.delete_document(engine, document_id, user.id):
         raise HTTPException(404, "Filing not found")
+    # Only uploads have a stored PDF; for a 10-K there's no such file.
+    if settings.UPLOADS_DIR:
+        pdf_path(document_id).unlink(missing_ok=True)
     queries.forget_corpus_stats()
     return Response(status_code=204)

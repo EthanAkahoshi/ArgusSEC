@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.config import settings
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.retrieval.queries import (
+    SEC_10K,
     SourcePassage,
     fetch_neighbors,
     fetch_passages,
@@ -40,6 +41,8 @@ async def hybrid_ids(
     fiscal_years: list[int] | None = None,
     candidate_k: int = CANDIDATE_K,
     user_id: uuid.UUID | None = None,
+    kind: str = SEC_10K,
+    titles: list[str] | None = None,
 ) -> tuple[list[uuid.UUID], list[uuid.UUID]]:
     """Semantic and keyword rankings over what user_id can see, run concurrently on separate connections."""
 
@@ -47,13 +50,13 @@ async def hybrid_ids(
         embedding = await embed_query(openai, query)
         async with engine.connect() as connection:
             return await semantic_search(
-                connection, embedding, candidate_k, tickers, fiscal_years, user_id
+                connection, embedding, candidate_k, tickers, fiscal_years, user_id, kind, titles
             )
 
     async def keyword() -> list[uuid.UUID]:
         async with engine.connect() as connection:
             return await keyword_search(
-                connection, query, candidate_k, tickers, fiscal_years, user_id
+                connection, query, candidate_k, tickers, fiscal_years, user_id, kind, titles
             )
 
     return await asyncio.gather(semantic(), keyword())
@@ -94,11 +97,16 @@ async def search(
     k: int = 8,
     earlier_years: list[int] | None = None,
     user_id: uuid.UUID | None = None,
+    kind: str = SEC_10K,
+    titles: list[str] | None = None,
 ) -> list[SourcePassage]:
-    """The best passages from the shared filings and user_id's own; None searches only the shared."""
+    """The best passages from the shared filings and user_id's own; None searches only the shared.
+
+    kind="upload" searches user_id's uploaded PDFs instead, optionally only those titles.
+    """
     searched = sorted({*(fiscal_years or []), *(earlier_years or [])}) or None
     semantic_ids, keyword_ids = await hybrid_ids(
-        engine, openai, query, tickers, searched, user_id=user_id
+        engine, openai, query, tickers, searched, user_id=user_id, kind=kind, titles=titles
     )
     fused = [
         chunk_id for chunk_id, _ in reciprocal_rank_fusion([semantic_ids, keyword_ids])

@@ -50,7 +50,19 @@ def test_source_documents_are_shared_or_owned_once_per_user() -> None:
 
     assert "owner_id UUID," in ddl
     assert "FOREIGN KEY(owner_id) REFERENCES profiles (id) ON DELETE CASCADE" in ddl
-    # NULL owner is the shared corpus, so two shared copies must still collide.
-    assert "UNIQUE NULLS NOT DISTINCT (accession_number, owner_id)" in ddl
+    # NULL owner is the shared corpus, so two shared copies must still collide. Uploads have no
+    # accession number, so the key covers 10-Ks only, or a user's second upload would collide.
+    assert (
+        "UNIQUE INDEX source_documents_accession_owner_key ON source_documents"
+        " (accession_number, owner_id) NULLS NOT DISTINCT WHERE kind = 'sec_10k'"
+    ) in indexes
     assert "UNIQUE (accession_number)" not in ddl
     assert "ON source_documents (owner_id)" in indexes
+
+
+def test_uploads_are_private_and_10ks_keep_their_sec_fields() -> None:
+    ddl = str(CreateTable(Base.metadata.tables["source_documents"]).compile(dialect=postgresql.dialect()))
+    assert "kind TEXT DEFAULT 'sec_10k' NOT NULL" in ddl
+    assert "ticker TEXT," in ddl and "fiscal_year INTEGER," in ddl
+    assert "kind <> 'sec_10k' or (accession_number is not null and ticker is not null" in ddl
+    assert "kind <> 'upload' or (owner_id is not null and title is not null" in ddl

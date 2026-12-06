@@ -1,12 +1,15 @@
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Pin, X } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 import Excerpt from '@/components/chat/Excerpt'
 import FilingPage from '@/components/chat/FilingPage'
 import { Button } from '@/components/ui/button'
 import { api, type Pin as SavedPin } from '@/lib/api'
-import type { Citation } from '@/lib/chat-types'
+import { type Citation, isUpload, sourceName } from '@/lib/chat-types'
 import { filingUrl } from '@/lib/filing'
+
+// pdf.js only loads when an upload's source is opened.
+const PdfPage = lazy(() => import('@/components/chat/PdfPage'))
 
 const FILED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -58,8 +61,9 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
     }
   }
 
-  const page = filingUrl(source.source_url)
-  const where = [`Filed ${FILED_DATE.format(new Date(source.filing_date))}`, source.location]
+  const upload = isUpload(source)
+  const page = source.source_url ? filingUrl(source.source_url) : null
+  const where = [source.filing_date && `Filed ${FILED_DATE.format(new Date(source.filing_date))}`, source.location]
   if (source.page !== null && source.section) where.push(source.section)
 
   return (
@@ -90,10 +94,8 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
         <div>
-          <p className="m-0 text-lg leading-snug font-semibold">{source.company}</p>
-          <p className="m-0 text-sm text-muted-foreground">
-            FY{source.fiscal_year} Form {source.form}
-          </p>
+          <p className="m-0 text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{source.company}</p>
+          <p className="m-0 text-sm text-muted-foreground">{upload ? 'Your uploaded PDF · private to you' : `FY${source.fiscal_year} Form ${source.form}`}</p>
           <p className="m-0 text-sm text-muted-foreground">{where.filter(Boolean).join(' · ')}</p>
         </div>
 
@@ -105,18 +107,33 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
         {page && (
           <div>
             <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">On the page</h3>
-            <FilingPage key={page} url={page} quote={citation.quote} title={`${source.company} FY${source.fiscal_year} ${source.form}`} />
+            <FilingPage key={page} url={page} quote={citation.quote} title={sourceName(source)} />
+          </div>
+        )}
+
+        {upload && source.document_id && source.page !== null && (
+          <div>
+            <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">On the page</h3>
+            <Suspense fallback={<p className="m-0 text-sm text-muted-foreground">Loading the page…</p>}>
+              <PdfPage
+                key={`${source.document_id}:${source.page}`}
+                documentId={source.document_id}
+                page={source.page}
+                quote={citation.quote}
+                title={source.company}
+              />
+            </Suspense>
           </div>
         )}
 
         <div>
-          <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">In the filing</h3>
+          <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">{upload ? 'In the document' : 'In the filing'}</h3>
           <Excerpt content={source.content} quote={citation.quote} />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Stored URLs aren't trusted: only https links render, never javascript: */}
-          {source.source_url.startsWith('https://') && (
+          {source.source_url?.startsWith('https://') && (
             <a
               href={source.source_url}
               target="_blank"

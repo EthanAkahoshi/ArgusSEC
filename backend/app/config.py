@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Where added filings' original pages go, for the source panel (Caddy serves it as /filings/).
     # Unset in local dev: the filing is still searchable, its page just isn't shown.
     FILINGS_DIR: Path | None = None
+    # Where uploaded PDFs are kept, as <document id>.pdf. Private: only the API reads it, never Caddy.
+    # Unset: uploads are turned off (the endpoint answers 503).
+    UPLOADS_DIR: Path | None = None
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod

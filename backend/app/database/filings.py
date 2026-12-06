@@ -69,7 +69,11 @@ async def create_request(
                 exists().where(same, active),
                 select(func.count()).where(active).scalar_subquery(),
                 select(func.count())
-                .where(FilingRequest.requested_by == user_id, FilingRequest.created_at > since)
+                .where(
+                    FilingRequest.requested_by == user_id,
+                    FilingRequest.kind == "sec_10k",
+                    FilingRequest.created_at > since,
+                )
                 .scalar_subquery(),
             )
         )
@@ -108,14 +112,19 @@ async def set_status(
         )
 
 
-async def fail_interrupted(engine: AsyncEngine) -> None:
-    """At startup nothing is running, so any active request died with the previous process."""
+async def fail_interrupted(engine: AsyncEngine) -> list[uuid.UUID]:
+    """At startup nothing is running, so any active request died with the previous process.
+
+    Returns the document ids of the interrupted uploads, whose stored PDFs are now orphans.
+    """
     async with engine.begin() as connection:
-        await connection.execute(
+        ids = await connection.scalars(
             update(FilingRequest)
             .where(FilingRequest.status.in_(ACTIVE))
             .values(status="failed", error=INTERRUPTED, updated_at=func.now())
+            .returning(FilingRequest.document_id)
         )
+        return [document_id for document_id in ids if document_id is not None]
 
 
 async def recent_requests(engine: AsyncEngine, user_id: uuid.UUID) -> list[dict[str, Any]]:
@@ -129,7 +138,7 @@ async def recent_requests(engine: AsyncEngine, user_id: uuid.UUID) -> list[dict[
     )
     statement = (
         select(*columns)
-        .where(FilingRequest.requested_by == user_id)
+        .where(FilingRequest.requested_by == user_id, FilingRequest.kind == "sec_10k")
         .order_by(FilingRequest.created_at.desc())
         .limit(RECENT_LIMIT)
     )
@@ -147,7 +156,7 @@ async def own_documents(engine: AsyncEngine, user_id: uuid.UUID) -> list[dict[st
             SourceDocument.fiscal_year,
             SourceDocument.filing_date,
         )
-        .where(SourceDocument.owner_id == user_id)
+        .where(SourceDocument.owner_id == user_id, SourceDocument.kind == "sec_10k")
         .order_by(SourceDocument.ticker, SourceDocument.fiscal_year)
     )
     async with engine.connect() as connection:
@@ -155,7 +164,10 @@ async def own_documents(engine: AsyncEngine, user_id: uuid.UUID) -> list[dict[st
 
 
 async def delete_document(engine: AsyncEngine, document_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-    """Delete one of the user's added filings and its chunks (FK cascade). Shared filings never match."""
+    """Delete one of the user's added filings or uploads and its chunks (FK cascade).
+
+    Shared filings never match. An upload's stored PDF is the caller's to remove.
+    """
     statement = (
         delete(SourceDocument)
         .where(SourceDocument.id == document_id, SourceDocument.owner_id == user_id)

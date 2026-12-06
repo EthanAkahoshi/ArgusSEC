@@ -51,8 +51,8 @@ def test_or_tsquery_swaps_and_for_or_on_the_stemmed_query():
 def test_filters_only_when_given():
     unfiltered = compile_sql(_filtered(select(DocumentChunk.id), None, None))
     assert "JOIN source_documents" in unfiltered
-    # Only the access rule: without a user, the shared corpus.
-    assert unfiltered.endswith(SHARED_ONLY)
+    # Only the access rule (without a user, the shared corpus) and the 10-Ks, never uploads.
+    assert unfiltered.endswith(f"{SHARED_ONLY} AND source_documents.kind = 'sec_10k'")
 
     filtered = compile_sql(_filtered(select(DocumentChunk.id), ["NVDA"], [2024, 2025]))
     assert "source_documents.ticker IN ('NVDA')" in filtered
@@ -196,3 +196,34 @@ def test_every_read_sees_the_shared_corpus_and_only_the_users_own(stats, path):
     assert SHARED_OR_OWN in sql and ALICE in params
     [(sql, params)] = recorded(SEARCHES[path](None))
     assert SHARED_ONLY in sql and "owner_id =" not in sql
+
+
+def test_upload_search_covers_only_uploads_and_the_titles_asked_for(stats):
+    sql = compile_sql(_filtered(select(DocumentChunk.id), None, None, ALICE, "upload", ["Lease 2024"]))
+    assert "source_documents.kind = 'upload'" in sql
+    assert "source_documents.title IN ('Lease 2024')" in sql
+    assert SHARED_OR_OWN.replace("%(owner_id_1)s", f"'{ALICE}'") in sql.replace("::UUID", "")
+    [(sql, params)] = recorded(lambda c: keyword_search(c, "rent", 5, None, None, ALICE, "upload", ["Lease 2024"]))
+    assert "source_documents.kind = %(kind_1)s" in sql and "upload" in params and ALICE in params
+
+
+def test_corpus_stats_leave_uploads_out():
+    connection = Recorder()
+    queries._stats = None
+    try:
+        asyncio.run(queries.corpus_stats(connection))
+    except AttributeError:
+        pass  # Recorder finds nothing; only the SQL matters here.
+    finally:
+        queries._stats = None
+    frequencies, totals = (sql for sql, _ in connection.statements)
+    assert "where document_id in (select id from source_documents where kind = ''sec_10k'')" in frequencies
+    assert "where document_id in (select id from source_documents where kind = 'sec_10k')" in totals
+
+
+def test_an_upload_passage_is_labelled_by_title_and_page():
+    upload = SourcePassage(
+        chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), chunk_index=0, kind="upload", title="Lease 2024",
+        ticker=None, fiscal_year=None, form=None, filing_date=None, section=None, page=3, source_url=None, content="x",
+    )
+    assert (upload.label, upload.location) == ('"Lease 2024"', "p. 3")

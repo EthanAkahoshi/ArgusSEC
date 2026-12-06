@@ -14,6 +14,7 @@ from app.chat.messages import COMPANY_NAMES
 
 OUTPUT_TOOL = "final_result"
 READING = "Reading surrounding passages"
+SEARCHING_UPLOADS = "Searching your uploads"
 WRITING = "Writing the answer"
 CHECKING = "Checking citations"
 FIXING = "Fixing a citation"
@@ -30,6 +31,8 @@ def search_label(args: dict[str, Any]) -> str:
 
 
 def tool_label(call: ToolCallPart) -> str:
+    if call.tool_name == "search_uploads":
+        return SEARCHING_UPLOADS
     return search_label(call.args_as_dict()) if call.tool_name == "search_filings" else READING
 
 

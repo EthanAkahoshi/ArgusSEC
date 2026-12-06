@@ -68,7 +68,7 @@ async def refresh(engine: AsyncEngine) -> None:
         SourceDocument.company,
         SourceDocument.fiscal_year,
         SourceDocument.owner_id.is_(None),
-    ).distinct()
+    ).where(SourceDocument.kind == "sec_10k").distinct()
     async with engine.connect() as connection:
         rows = (await connection.execute(statement)).all()
     load([(ticker, company, year) for ticker, company, year, shared in rows if shared])
@@ -81,7 +81,7 @@ async def coverage(engine: AsyncEngine, user_id: uuid.UUID) -> Years:
     """The shared corpus plus the user's own filings. One indexed query, so it isn't cached."""
     statement = (
         select(SourceDocument.ticker, SourceDocument.fiscal_year)
-        .where(SourceDocument.owner_id == user_id)
+        .where(SourceDocument.owner_id == user_id, SourceDocument.kind == "sec_10k")
         .distinct()
     )
     async with engine.connect() as connection:

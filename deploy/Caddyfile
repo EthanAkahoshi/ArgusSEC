@@ -21,6 +21,10 @@ argus.argussec.org {
 	# Backend: /api/threads reaches FastAPI as /threads.
 	handle_path /api/* {
 		header X-Frame-Options "DENY"
+		# PDF uploads are capped at 20 MB by the API; this stops anything far bigger at the door.
+		request_body {
+			max_size 25MB
+		}
 		reverse_proxy api:8000 {
 			# Stream answers to the browser as they arrive instead of buffering them.
 			flush_interval -1

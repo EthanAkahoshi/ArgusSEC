@@ -5,9 +5,10 @@ from postgrest import APIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from supabase import AsyncClient
 
-from app.chat.messages import COMPANY_NAMES
+from app.chat.messages import company
 from app.database.chats import Row
 from app.retrieval import retriever
+from app.retrieval.queries import UPLOAD
 
 PROJECT_FIELDS = ("id", "name", "notes", "created_at", "updated_at")
 PIN_FIELDS = (
@@ -98,8 +99,8 @@ async def get_passage(engine: AsyncEngine, chunk_id: uuid.UUID, user_id: uuid.UU
     passage = found[0]
     return {
         "content": passage.content,
-        "company": COMPANY_NAMES.get(passage.ticker, passage.ticker),
-        "filing": f"FY{passage.fiscal_year} {passage.form}",
+        "company": company(passage),
+        "filing": "Uploaded PDF" if passage.kind == UPLOAD else f"FY{passage.fiscal_year} {passage.form}",
         "location": passage.location,
     }
 

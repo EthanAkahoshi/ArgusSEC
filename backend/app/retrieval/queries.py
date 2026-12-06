@@ -18,23 +18,29 @@ YEAR = re.compile(r"\b(?:19|20)\d{2}\b(?!-\d{2}\b)")
 # The fiscal_years filter covers these. "Fiscal" fills the prose but never a table row, so
 # leaving it in pushes the row an analyst wants below prose that only repeats the word.
 PERIOD_WORD = re.compile(r"\b(?:fiscal|years?)\b", re.IGNORECASE)
+SEC_10K, UPLOAD = "sec_10k", "upload"
 COMPANY_NAME = re.compile(r"\b(?:apple|amazon|alphabet|microsoft|nvidia)(?:['’]s)?(?=\s|$|[^\w'’])", re.IGNORECASE)
 
 
 class SourcePassage(BaseModel):
-    """One retrieved chunk plus the filing metadata a citation needs."""
+    """One retrieved chunk plus the document metadata a citation needs.
+
+    A 10-K has ticker, fiscal_year, form, filing_date and source_url; an upload has a title instead.
+    """
 
     chunk_id: uuid.UUID
     document_id: uuid.UUID
     chunk_index: int
-    ticker: str
-    fiscal_year: int
-    form: str
-    filing_date: date
+    kind: str = "sec_10k"
+    title: str | None = None
+    ticker: str | None
+    fiscal_year: int | None
+    form: str | None
+    filing_date: date | None
     section: str | None
     # None for filings without page footers (GOOGL FY2023-25); cite the section instead.
     page: int | None
-    source_url: str
+    source_url: str | None
     content: str
 
     @computed_field
@@ -42,6 +48,11 @@ class SourcePassage(BaseModel):
     def location(self) -> str:
         # 26 chunks have neither; the filing metadata still identifies those.
         return f"p. {self.page}" if self.page is not None else self.section or ""
+
+    @property
+    def label(self) -> str:
+        """Which document, in a few words: AMZN FY2024, or an upload's title in quotes."""
+        return f'"{self.title}"' if self.kind == UPLOAD else f"{self.ticker} FY{self.fiscal_year}"
 
 
 def visible_to(user_id: uuid.UUID | None) -> ColumnElement[bool]:
@@ -58,10 +69,17 @@ def _filtered(
     tickers: list[str] | None,
     fiscal_years: list[int] | None,
     user_id: uuid.UUID | None = None,
+    kind: str = SEC_10K,
+    titles: list[str] | None = None,
 ) -> Select:
-    statement = statement.join(
-        SourceDocument, SourceDocument.id == DocumentChunk.document_id
-    ).where(visible_to(user_id))
+    """Searches cover one kind: search_filings the 10-Ks, search_uploads the user's PDFs (by title)."""
+    statement = (
+        statement.join(SourceDocument, SourceDocument.id == DocumentChunk.document_id)
+        .where(visible_to(user_id))
+        .where(SourceDocument.kind == kind)
+    )
+    if titles:
+        statement = statement.where(SourceDocument.title.in_(titles))
     if tickers:
         statement = statement.where(SourceDocument.ticker.in_(tickers))
     if fiscal_years:
@@ -76,13 +94,15 @@ async def semantic_search(
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
     user_id: uuid.UUID | None = None,
+    kind: str = SEC_10K,
+    titles: list[str] | None = None,
 ) -> list[uuid.UUID]:
     # set local: these only last for this transaction, so pooled connections stay clean.
     await connection.execute(text(f"set local hnsw.ef_search = {HNSW_EF_SEARCH}"))
     # Filters run after the index scan; iterative scan keeps searching until k rows survive them.
     await connection.execute(text("set local hnsw.iterative_scan = strict_order"))
     statement = (
-        _filtered(select(DocumentChunk.id), tickers, fiscal_years, user_id)
+        _filtered(select(DocumentChunk.id), tickers, fiscal_years, user_id, kind, titles)
         .order_by(DocumentChunk.embedding.cosine_distance(embedding))
         .limit(k)
     )
@@ -112,6 +132,7 @@ def or_tsquery(query: str):
     ).cast(TSQUERY)
 
 
+TEN_K_CHUNKS = "document_id in (select id from source_documents where kind = 'sec_10k')"
 # Loaded once per process; an added filing calls forget_corpus_stats. An offline re-ingest needs a restart.
 _stats: CorpusStats | None = None
 
@@ -124,18 +145,22 @@ def forget_corpus_stats() -> None:
 async def corpus_stats(connection: AsyncConnection) -> CorpusStats:
     """Corpus-wide BM25 statistics, not limited to any ticker or year filter.
 
-    They count every user's private filings too: those are public SEC text, and the stats only
-    weight words. Which chunks come back is decided by visible_to in bm25_candidates.
+    They count every user's added 10-Ks too: those are public SEC text, and the stats only
+    weight words. Which chunks come back is decided by visible_to in bm25_candidates. Uploads
+    are left out: they're private, so they mustn't shift anyone else's rankings. Their own
+    search ranks them with these 10-K statistics.
     """
     global _stats
     if _stats is None:
+        # ts_stat takes its query as a string literal, so its quotes are doubled.
+        quoted = TEN_K_CHUNKS.replace("'", "''")
         frequencies = await connection.execute(
-            text("select word, ndoc from ts_stat('select search_vector from document_chunks')")
+            text(f"select word, ndoc from ts_stat('select search_vector from document_chunks where {quoted}')")
         )
         totals = await connection.execute(
             text(
                 "select count(*), avg((select sum(cardinality(positions))"
-                " from unnest(search_vector))) from document_chunks"
+                f" from unnest(search_vector))) from document_chunks where {TEN_K_CHUNKS}"
             )
         )
         documents, average_length = totals.one()
@@ -148,6 +173,8 @@ def bm25_candidates(
     tickers: list[str] | None,
     fiscal_years: list[int] | None,
     user_id: uuid.UUID | None = None,
+    kind: str = SEC_10K,
+    titles: list[str] | None = None,
 ) -> Select:
     """Chunks matching any query word, with the counts BM25 needs read from the stored tsvector."""
     lexemes = func.tsvector_to_array(func.to_tsvector("english", terms))
@@ -175,7 +202,7 @@ def bm25_candidates(
         matches(func.plainto_tsquery("english", terms)).label("all_words"),
     )
     return (
-        _filtered(statement, tickers, fiscal_years, user_id)
+        _filtered(statement, tickers, fiscal_years, user_id, kind, titles)
         .where(matches(or_tsquery(terms)))
         # Repeated boilerplate ties on BM25; a fixed input order keeps the ranking repeatable.
         .order_by(DocumentChunk.id)
@@ -189,13 +216,15 @@ async def keyword_search(
     tickers: list[str] | None = None,
     fiscal_years: list[int] | None = None,
     user_id: uuid.UUID | None = None,
+    kind: str = SEC_10K,
+    titles: list[str] | None = None,
 ) -> list[uuid.UUID]:
     terms = keyword_terms(
         query, filtered_by_ticker=bool(tickers), filtered_by_year=bool(fiscal_years)
     )
     stats = await corpus_stats(connection)
     # Filtered in SQL before ranking, so other users' filings can't crowd out the top k.
-    rows = await connection.execute(bm25_candidates(terms, tickers, fiscal_years, user_id))
+    rows = await connection.execute(bm25_candidates(terms, tickers, fiscal_years, user_id, kind, titles))
     return bm25.rank(rows, stats)[:k]
 
 
@@ -204,6 +233,8 @@ def _passages(user_id: uuid.UUID | None) -> Select:
         DocumentChunk.id.label("chunk_id"),
         DocumentChunk.document_id,
         DocumentChunk.chunk_index,
+        SourceDocument.kind,
+        SourceDocument.title,
         SourceDocument.ticker,
         SourceDocument.fiscal_year,
         SourceDocument.form,

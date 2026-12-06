@@ -22,3 +22,5 @@ class AgentDeps:
     # (ticker, years) already searched. A repeat means the first search didn't find it.
     searched: set[tuple[str | None, tuple[int, ...]]] = field(default_factory=set)
     reads: int = 0
+    # Titles of this user's uploaded PDFs. Empty hides search_uploads and its instructions.
+    uploads: list[str] = field(default_factory=list)

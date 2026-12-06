@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import insert
 
 from app.config import settings
@@ -43,7 +43,9 @@ def main() -> None:
     statement = insert(SourceDocument).values(rows)
     statement = statement.on_conflict_do_update(
         # owner_id stays NULL: these are the shared corpus, and NULLS NOT DISTINCT matches them.
-        constraint="source_documents_accession_owner_key",
+        # The key is a partial unique index (10-Ks only), so it's named by columns and predicate.
+        index_elements=["accession_number", "owner_id"],
+        index_where=text("kind = 'sec_10k'"),
         set_={key: statement.excluded[key] for key in rows[0] if key != "accession_number"},
     )
     engine = create_engine(settings.sqlalchemy_database_url)

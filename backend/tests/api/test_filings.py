@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.auth.dependencies import CurrentUser, get_current_user
-from app.database import filings
+from app.database import filings, uploads
 from app.database.engine import get_engine, get_openai
 from app.database.supabase import get_db
 from app.filings import ingest
@@ -50,6 +50,11 @@ def created(monkeypatch):
     monkeypatch.setattr(filings, "recent_requests", recent_requests)
     monkeypatch.setattr(filings, "own_documents", own_documents)
     monkeypatch.setattr(filings, "delete_document", delete_document)
+    async def no_uploads(engine, user_id):
+        return []
+
+    monkeypatch.setattr(uploads, "own_uploads", no_uploads)
+    monkeypatch.setattr(uploads, "recent_uploads", no_uploads)
     monkeypatch.setattr(ingest, "run_request", run_request)
     app.dependency_overrides[get_current_user] = lambda: ALICE
     app.dependency_overrides[get_engine] = lambda: None

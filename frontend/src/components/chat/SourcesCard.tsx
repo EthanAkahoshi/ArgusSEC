@@ -1,7 +1,7 @@
 import { Check, ExternalLink, FileText, Pin } from 'lucide-react'
 import { useState } from 'react'
 
-import type { Citation } from '@/lib/chat-types'
+import { type Citation, isUpload, sourceName } from '@/lib/chat-types'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -66,16 +66,16 @@ export default function SourcesCard({ citations, selected, onSelect, pin }: Prop
               ))}
             </span>
             <span className="min-w-0 flex-1 truncate">
-              {source.company} {source.form} FY{source.fiscal_year}
+              {isUpload(source) ? source.company : `${source.company} ${source.form} FY${source.fiscal_year}`}
               {source.location && <span className="text-muted-foreground"> · {source.location}</span>}
             </span>
             {/* Stored URLs aren't trusted: only https links render, never javascript: */}
-            {source.source_url.startsWith('https://') && (
+            {source.source_url?.startsWith('https://') && (
               <a
                 href={source.source_url}
                 target="_blank"
                 rel="noreferrer"
-                aria-label={`Open ${source.company} FY${source.fiscal_year} filing on SEC.gov`}
+                aria-label={`Open ${sourceName(source)} on SEC.gov`}
                 className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <ExternalLink className="size-3.5" aria-hidden="true" />

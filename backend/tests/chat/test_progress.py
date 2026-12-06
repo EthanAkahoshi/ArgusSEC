@@ -101,3 +101,8 @@ def test_writing_checking_and_fixing_a_citation():
 
 def test_other_tool_parts_are_ignored():
     assert Progress().update(PartStartEvent(index=0, part=ToolCallPart("search_filings", "{}", "a"))) == []
+
+
+def test_searching_uploads_has_its_own_row():
+    progress = Progress()
+    assert progress.update(tool_call("search_uploads", {"query": "rent"}, "a"))[0]["id"] == "Searching your uploads"

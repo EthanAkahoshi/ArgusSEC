@@ -1,5 +1,5 @@
 import type { ChartData, CopilotMessage } from '@/lib/chat-types'
-import { request } from '@/lib/http'
+import { download, request, upload } from '@/lib/http'
 
 export type Thread = { id: string; title: string | null; updated_at: string; project_id: string | null }
 
@@ -42,12 +42,19 @@ export type FilingRequest = {
 // A filing the user added; only they can see, search or cite it.
 export type OwnFiling = { id: string; ticker: string; company: string | null; fiscal_year: number; filing_date: string }
 
+// A PDF the user uploaded; private to them like an added filing.
+export type OwnUpload = { id: string; title: string; page_count: number; created_at: string }
+
+export type UploadRequest = Pick<FilingRequest, 'id' | 'status' | 'error' | 'created_at'> & { title: string }
+
 // companies: what the user's answers cover (shared + own). shared: the corpus everyone has.
 export type Filings = {
   companies: CoveredCompany[]
   shared: CoveredCompany[]
   documents: OwnFiling[]
   requests: FilingRequest[]
+  uploads: OwnUpload[]
+  upload_requests: UploadRequest[]
 }
 
 export const api = {
@@ -75,4 +82,11 @@ export const api = {
   addFiling: (ticker: string, fiscalYear: number) =>
     request<Pick<FilingRequest, 'id' | 'ticker' | 'fiscal_year' | 'status'>>('POST', '/filings', { ticker, fiscalYear }),
   deleteFiling: (documentId: string) => request<void>('DELETE', `/filings/documents/${documentId}`),
+  uploadPdf: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return upload<Pick<UploadRequest, 'id' | 'title' | 'status'>>('/documents/upload', form)
+  },
+  // The bearer token is required, so the PDF comes back as a Blob rather than through a plain URL.
+  getDocumentFile: (documentId: string) => download(`/documents/${documentId}/file`),
 }

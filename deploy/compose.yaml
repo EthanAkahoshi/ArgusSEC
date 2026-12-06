@@ -6,10 +6,14 @@ services:
     env_file: api.env
     environment:
       FILINGS_DIR: /srv/filings
+      UPLOADS_DIR: /srv/uploads
     volumes:
       # Filings users add save their original page here; Caddy serves the same folder read-only.
       # The container runs as nobody (65534), so that user must own the host folder.
       - ./filings:/srv/filings
+      # Users' uploaded PDFs. Private: mounted only here, never into Caddy; the API serves each
+      # one to its owner. Also owned by nobody (65534): sudo install -d -o 65534 -g 65534 -m 700 uploads
+      - ./uploads:/srv/uploads
     restart: unless-stopped
     # No ports: the backend is reachable only through Caddy, never directly on 8000.
 

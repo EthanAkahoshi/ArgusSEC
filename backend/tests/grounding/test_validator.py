@@ -738,3 +738,24 @@ def test_chart_dropped_but_answer_kept_when_a_bar_is_not_traceable(bars):
 def test_answer_without_chart_has_none():
     source = passage()
     assert validate(draft_citing(source), ledger_of(source), 1).chart is None
+
+
+def upload_passage(content: str) -> SourcePassage:
+    return SourcePassage(
+        chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), chunk_index=0, kind="upload", title="Lease 2024",
+        ticker=None, fiscal_year=None, form=None, filing_date=None, section=None, page=3, source_url=None,
+        content=content,
+    )
+
+
+def test_an_upload_quote_is_checked_like_a_filing_quote():
+    source = upload_passage("The monthly rent is $4,200, payable on the first of each month.\nDeposit: $8,400")
+    result = validate(draft_citing(source, "The monthly rent is $4,200, payable on the first", "Rent is $4,200 [1]."),
+                      ledger_of(source), 1)
+    assert result.cited_passages == [source]
+    assert "does not appear" in problems(draft_citing(source, "The monthly rent is $5,000 a month"), ledger_of(source))
+
+
+def test_a_quote_found_in_another_upload_names_that_upload():
+    cited, other = upload_passage("Nothing relevant on this page at all."), upload_passage("The term is 36 months from signing.")
+    assert '("Lease 2024")' in problems(draft_citing(cited, "The term is 36 months from signing."), ledger_of(cited, other))

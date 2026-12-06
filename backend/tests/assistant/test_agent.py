@@ -12,6 +12,7 @@ from structlog.testing import capture_logs
 
 from app.assistant import agent as agent_module
 from app.assistant.agent import OVER_BUDGET, UNKNOWN_TICKER, AnswerFailed, agent, answer
+from app.database import uploads
 from app.filings import corpus
 from app.retrieval import retriever
 from app.retrieval.queries import SourcePassage
@@ -88,24 +89,32 @@ def calls(monkeypatch):
     """Fake retrieval: records each call and returns SOURCE."""
     made = []
 
-    async def fake_search(engine, openai, query, tickers, fiscal_years, k, earlier_years=None, user_id=None):
-        made.append(("search", tickers, fiscal_years) + ((earlier_years,) if earlier_years else ()))
+    async def fake_search(engine, openai, query, tickers, fiscal_years, k, earlier_years=None, user_id=None,
+                          kind="sec_10k", titles=None):
         searched_as.append(user_id)
+        if kind == "upload":
+            made.append(("uploads", titles))
+            return [UPLOADED_SOURCE]
+        made.append(("search", tickers, fiscal_years) + ((earlier_years,) if earlier_years else ()))
         return [SOURCE]
 
     async def fake_neighbors(engine, chunk_id, before, after, user_id=None):
         made.append(("neighbors", chunk_id, before, after))
         # As visible_to does in SQL: ALICE's private chunk is hers alone.
-        visible = [SOURCE] + ([PRIVATE] if user_id == ALICE else [])
+        visible = [SOURCE] + ([PRIVATE, UPLOADED_SOURCE] if user_id == ALICE else [])
         return [p for p in visible if p.chunk_id == chunk_id]
 
     async def coverage(engine, user_id):
         return corpus.merged(OWN.get(user_id, []))
 
+    async def titles(engine, user_id):
+        return UPLOADED.get(user_id, [])
+
     searched_as = []
     monkeypatch.setattr(retriever, "search", fake_search)
     monkeypatch.setattr(retriever, "neighbors", fake_neighbors)
     monkeypatch.setattr(corpus, "coverage", coverage)
+    monkeypatch.setattr(uploads, "titles", titles)
     made_users.clear()
     made_users.extend([searched_as])
     return made
@@ -114,6 +123,8 @@ def calls(monkeypatch):
 ALICE, BOB = uuid.uuid4(), uuid.uuid4()
 # ALICE added Tesla's FY2019 10-K; BOB added nothing.
 OWN = {ALICE: [("TSLA", 2019)]}
+# Nobody has uploads unless a test adds some.
+UPLOADED: dict = {}
 PRIVATE = passage("Tesla private passage.")
 made_users: list = []
 
@@ -402,6 +413,7 @@ def seen_by(user_id, question="?"):
         seen["instructions"] = messages[0].instructions
         [tool] = [tool for tool in info.function_tools if tool.name == "search_filings"]
         seen["ticker"] = tool.parameters_json_schema["properties"]["ticker"]["description"]
+        seen["tools"] = {tool.name: tool.description for tool in info.function_tools}
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, REFUSAL)])
 
     async def go():
@@ -427,6 +439,7 @@ def test_a_user_without_added_filings_gets_the_original_prompt_byte_for_byte(cal
         # The model sees the rendered text with its final newline stripped, as before.
         assert seen["instructions"] == ORIGINAL_INSTRUCTIONS.strip()
         assert seen["ticker"] == "Limit the search to one company: AAPL, AMZN, GOOGL, MSFT or NVDA."
+        assert set(seen["tools"]) == {"search_filings", "read_chunk", "read_surrounding_chunks"}
 
 
 def test_only_the_owner_is_told_about_an_added_filing(calls, monkeypatch):
@@ -472,3 +485,51 @@ def test_bob_cannot_cite_alices_private_chunk(calls):
     script = Script([ToolCallPart("read_chunk", {"chunk_id": str(PRIVATE.chunk_id)})],
                     [search()], draft(PRIVATE.chunk_id, PRIVATE.content, "Tesla said so [1]."))
     assert run(script, user_id=ALICE).cited_passages == [PRIVATE]
+
+
+UPLOADED_SOURCE = SourcePassage(
+    chunk_id=uuid.uuid4(), document_id=uuid.uuid4(), chunk_index=0, kind="upload", title="Lease 2024",
+    ticker=None, fiscal_year=None, form=None, filing_date=None, section=None, page=3, source_url=None,
+    content="The monthly rent is $4,200, payable on the first of each month.",
+)
+RENT_QUOTE = "The monthly rent is $4,200, payable on the first of each month."
+
+
+@pytest.fixture
+def alice_uploaded(monkeypatch):
+    monkeypatch.setitem(UPLOADED, ALICE, ["Lease 2024", "Board minutes"])
+
+
+def test_only_the_uploader_is_told_about_their_uploads(calls, alice_uploaded):
+    alice = seen_by(ALICE)
+    assert alice["instructions"].endswith(agent_module.UPLOADS_INSTRUCTIONS)
+    assert alice["tools"]["search_uploads"].endswith('The user\'s uploads: "Lease 2024"; "Board minutes".')
+    bob = seen_by(BOB)
+    assert "search_uploads" not in bob["tools"] and "Uploaded documents" not in bob["instructions"]
+
+
+def test_an_upload_is_searched_as_its_owner_rendered_by_title_and_page_and_cited(calls, alice_uploaded):
+    script = Script([ToolCallPart("search_uploads", {"query": "rent"})],
+                    draft(UPLOADED_SOURCE.chunk_id, RENT_QUOTE, "Rent is $4,200 [1]."))
+    result = run(script, user_id=ALICE)
+    [returned] = script.parts(ToolReturnPart)
+    assert f'Uploaded document "Lease 2024", p. 3\n{UPLOADED_SOURCE.content}' in returned.content
+    assert result.cited_passages == [UPLOADED_SOURCE]
+    assert calls == [("uploads", None)] and made_users[0] == [ALICE]
+
+
+def test_an_upload_search_can_name_one_upload_but_not_an_unknown_one(calls, alice_uploaded):
+    script = Script([ToolCallPart("search_uploads", {"query": "rent", "document": "Someone else's"})],
+                    [ToolCallPart("search_uploads", {"query": "rent", "document": "Lease 2024"})], REFUSAL)
+    run(script, user_id=ALICE)
+    unknown = agent_module.UNKNOWN_DOCUMENT.format(titles='"Lease 2024"; "Board minutes"')
+    assert script.parts(ToolReturnPart)[0].content == unknown
+    assert calls == [("uploads", ["Lease 2024"])]
+
+
+def test_another_user_can_neither_read_nor_cite_an_upload(calls):
+    read = ToolCallPart("read_chunk", {"chunk_id": str(UPLOADED_SOURCE.chunk_id)})
+    script = Script([read], draft(UPLOADED_SOURCE.chunk_id, RENT_QUOTE, "Rent is $4,200 [1]."))
+    with pytest.raises(AnswerFailed):
+        run(script, user_id=BOB)
+    assert script.parts(ToolReturnPart)[0].content == "No passages found."

@@ -7,6 +7,7 @@ from app.assistant.outputs import GroundedAnswer
 
 # Re-exported: chat progress labels and project pins import the names from here.
 from app.filings.corpus import COMPANY_NAMES
+from app.retrieval.queries import UPLOAD, SourcePassage
 
 
 class UIMessage(BaseModel):
@@ -32,16 +33,21 @@ def citation_records(result: GroundedAnswer) -> list[dict[str, Any]]:
     records = []
     for citation in result.citations:
         passage = passages[citation.chunk_id]
-        source = passage.model_dump(mode="json", exclude={"chunk_id", "document_id", "chunk_index"})
+        source = passage.model_dump(mode="json", exclude={"chunk_id", "chunk_index"})
         records.append(
             {
                 "number": citation.number,
                 "chunk_id": citation.chunk_id,
                 "quote": citation.quote,
-                "source": {"company": COMPANY_NAMES.get(passage.ticker, passage.ticker), **source},
+                "source": {"company": company(passage), **source},
             }
         )
     return records
+
+
+def company(passage: SourcePassage) -> str:
+    """Who the source is from: the company for a 10-K, the title for an upload."""
+    return passage.title if passage.kind == UPLOAD else COMPANY_NAMES.get(passage.ticker, passage.ticker)
 
 
 def citations_part(result: GroundedAnswer) -> dict[str, Any]:

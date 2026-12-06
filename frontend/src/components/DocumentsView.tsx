@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 
+import UploadsSection from '@/components/UploadsSection'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,7 +37,9 @@ export default function DocumentsView({ onLoaded }: Props) {
 
   useEffect(load, [load])
 
-  const busy = filings?.requests.some((request) => request.status === 'queued' || request.status === 'running')
+  const busy = [...(filings?.requests ?? []), ...(filings?.upload_requests ?? [])].some(
+    (request) => request.status === 'queued' || request.status === 'running',
+  )
   useEffect(() => {
     if (!busy) return
     const timer = window.setInterval(load, POLL_MS)
@@ -81,8 +84,8 @@ export default function DocumentsView({ onLoaded }: Props) {
         <div>
           <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-tight">Documents</h1>
           <p className="m-0 mt-1 text-sm text-muted-foreground">
-            The 10-K filings the assistant answers from. Add any US public company's 10-K from SEC EDGAR; filings you
-            add are private to your account. Only you can search or cite them.
+            The 10-K filings and PDFs the assistant answers from. Add any US public company's 10-K from SEC EDGAR, or
+            upload a PDF of your own; what you add is private to your account. Only you can search or cite it.
           </p>
         </div>
 
@@ -144,6 +147,8 @@ export default function DocumentsView({ onLoaded }: Props) {
             </ul>
           )}
         </section>
+
+        <UploadsSection filings={filings} onChange={load} />
 
         <section>
           <h2 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Shared filings · everyone can use these</h2>

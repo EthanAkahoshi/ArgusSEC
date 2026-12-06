@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.assistant.deps import AgentDeps
 from app.assistant.outputs import DraftAnswer, GroundedAnswer
 from app.config import settings
+from app.database import uploads
 from app.filings import corpus
 from app.grounding.validator import (
     MIN_ID_CHARS,
@@ -35,7 +36,7 @@ from app.grounding.validator import (
     without_sentences,
 )
 from app.retrieval import retriever
-from app.retrieval.queries import SourcePassage
+from app.retrieval.queries import UPLOAD, SourcePassage
 
 logger = structlog.get_logger()
 
@@ -87,6 +88,13 @@ class AnswerFailed(Exception):
 
 
 INSTRUCTIONS = (Path(__file__).parent / "instructions.md").read_text(encoding="utf-8")
+# Added only for users with uploads, so everyone else's prompt stays byte-identical.
+UPLOADS_INSTRUCTIONS = """
+
+## Uploaded documents
+
+This user also uploaded PDFs of their own, listed in `search_uploads`. They aren't SEC filings, and questions about them are in scope: search them with `search_uploads`, and cite them exactly like filings. Name the document a figure comes from instead of a company and fiscal year. The rules above about which companies and years the filings cover don't apply to them."""
+UNKNOWN_DOCUMENT = "No upload has that title. The uploads are: {titles}."
 NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 
 
@@ -100,13 +108,14 @@ def instructions(ctx: RunContext[AgentDeps]) -> str:
     tickers = corpus.tickers(years)
     names = [corpus.COMPANY_NAMES.get(ticker, ticker) for ticker in tickers]
     count = len(tickers)
-    return INSTRUCTIONS.format(
+    rendered = INSTRUCTIONS.format(
         companies=listed([f"{name} ({ticker})" for name, ticker in zip(names, tickers)]),
         names=listed(names),
         count=NUMBER_WORDS[count] if count < len(NUMBER_WORDS) else str(count),
         first_year=corpus.first_year(years),
         last_year=corpus.last_year(years),
     )
+    return rendered.rstrip("\n") + UPLOADS_INSTRUCTIONS if ctx.deps.uploads else rendered
 
 
 async def list_tickers(ctx: RunContext[AgentDeps], tool: ToolDefinition) -> ToolDefinition:
@@ -119,6 +128,17 @@ async def list_tickers(ctx: RunContext[AgentDeps], tool: ToolDefinition) -> Tool
         else f"Limit the search to one company: {tickers[0]}."
     )
     return replace(tool, parameters_json_schema=schema)
+
+
+def quoted_titles(titles: list[str]) -> str:
+    return "; ".join(f'"{title}"' for title in titles)
+
+
+async def list_uploads(ctx: RunContext[AgentDeps], tool: ToolDefinition) -> ToolDefinition | None:
+    """Hides the tool from users without uploads; for the rest, names their uploads in its description."""
+    if not ctx.deps.uploads:
+        return None
+    return replace(tool, description=f"{tool.description}\n\nThe user's uploads: {quoted_titles(ctx.deps.uploads)}.")
 
 
 agent = Agent(
@@ -136,11 +156,15 @@ def recorded(deps: AgentDeps, passages: list[SourcePassage]) -> str:
         return "No passages found."
     deps.ledger.update({passage.chunk_id: passage for passage in passages})
     return "\n\n".join(
-        f"chunk_id: {str(passage.chunk_id)[:MIN_ID_CHARS]}\n"
-        f"{passage.ticker} FY{passage.fiscal_year} {passage.form}, filed {passage.filing_date}, "
-        f"{passage.location}\n{passage.content}"
+        f"chunk_id: {str(passage.chunk_id)[:MIN_ID_CHARS]}\n{source_line(passage)}\n{passage.content}"
         for passage in passages
     )
+
+
+def source_line(passage: SourcePassage) -> str:
+    if passage.kind == UPLOAD:
+        return f'Uploaded document "{passage.title}", {passage.location}'
+    return f"{passage.ticker} FY{passage.fiscal_year} {passage.form}, filed {passage.filing_date}, {passage.location}"
 
 
 @agent.tool(prepare=list_tickers)
@@ -183,6 +207,34 @@ async def search_filings(
     if earlier and passages:
         notes.append(EARLIER_NOTE.format(year=earlier[0]))
     return "\n\n".join([*notes, recorded(deps, passages)])
+
+
+@agent.tool(prepare=list_uploads)
+async def search_uploads(ctx: RunContext[AgentDeps], query: str, document: str | None = None) -> str:
+    """Search the PDFs this user uploaded, by meaning and keywords.
+
+    Args:
+        query: What to look for, in plain words.
+        document: Limit the search to one upload, by its exact title.
+    """
+    deps = ctx.deps
+    if deps.searches >= MAX_SEARCHES or ctx.usage.total_tokens >= MAX_RETRIEVAL_TOKENS:
+        return OVER_BUDGET
+    deps.searches += 1
+    if document is not None and document not in deps.uploads:
+        return UNKNOWN_DOCUMENT.format(titles=quoted_titles(deps.uploads))
+    passages = await retriever.search(
+        deps.engine,
+        deps.openai,
+        query,
+        None,
+        None,
+        k=SEARCH_K,
+        user_id=deps.user_id,
+        kind=UPLOAD,
+        titles=[document] if document else None,
+    )
+    return recorded(deps, passages)
 
 
 def covered_years(
@@ -308,6 +360,7 @@ async def answer(
     deps = AgentDeps(engine, openai, user_id)
     if user_id is not None:
         deps.years = await corpus.coverage(engine, user_id)
+        deps.uploads = await uploads.titles(engine, user_id)
     model = OpenAIChatModel(settings.OPENAI_CHAT_MODEL, provider=OpenAIProvider(openai_client=openai))
     try:
         result = await agent.run(

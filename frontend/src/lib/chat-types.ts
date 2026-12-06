@@ -1,16 +1,31 @@
 import type { UIMessage } from 'ai'
 
+// A 10-K passage, or (kind 'upload') a passage from the user's own PDF, which has a title and page
+// instead of ticker, year, form, filing date and SEC link. company is the upload's title then.
+// kind, title and document_id are missing from answers saved before uploads existed.
 export type Source = {
+  kind?: 'sec_10k' | 'upload'
+  title?: string | null
+  document_id?: string
   company: string
-  ticker: string
-  fiscal_year: number
-  form: string
-  filing_date: string
+  ticker: string | null
+  fiscal_year: number | null
+  form: string | null
+  filing_date: string | null
   section: string | null
   page: number | null
-  source_url: string
+  source_url: string | null
   content: string
   location: string
+}
+
+export function isUpload(source: Source): boolean {
+  return source.kind === 'upload'
+}
+
+// How a citation names its document: "Amazon FY2024 10-K", or an upload's title.
+export function sourceName(source: Source): string {
+  return isUpload(source) ? source.company : `${source.company} FY${source.fiscal_year} ${source.form}`
 }
 
 export type Citation = { number: number; chunk_id: string; quote: string; source: Source }

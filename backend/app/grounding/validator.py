@@ -154,7 +154,7 @@ def citation_problems(citation: Citation, ledger: dict[uuid.UUID, SourcePassage]
         # Not repointed automatically: the same text recurs across filings, so that could put a
         # figure under the wrong year. nearest_text would imply the quote itself is wrong.
         if homes := [p for p in ledger.values() if quote_in_passage(citation.quote, p)]:
-            found = ", ".join(f"{str(p.chunk_id)[:MIN_ID_CHARS]} ({p.ticker} FY{p.fiscal_year})" for p in homes)
+            found = ", ".join(f"{str(p.chunk_id)[:MIN_ID_CHARS]} ({p.label})" for p in homes)
             return [f"{label}: {where}, but it is in {found}. Cite the filing your claim is about."]
         # Without the real text, the model repeats the same paraphrase on every retry.
         nearest = nearest_text(citation.quote, passage)

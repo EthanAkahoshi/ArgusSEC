@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import type { Citation } from '@/lib/chat-types'
+import { type Citation, sourceName } from '@/lib/chat-types'
 import { figurePieces, sentencesOf, uncitedFigureCount } from '@/lib/uncited'
 import { cn } from '@/lib/utils'
 
@@ -37,7 +37,7 @@ export default function AnswerText({ text, citations, selected, onSelect, markUn
 
   function chip(citation: Citation) {
     const { number, quote, source } = citation
-    const filing = `${source.company} FY${source.fiscal_year} ${source.form}`
+    const filing = sourceName(source)
     const on = number === selected
     return (
       <Tooltip>
