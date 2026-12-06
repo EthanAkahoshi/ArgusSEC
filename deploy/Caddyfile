@@ -34,6 +34,12 @@ argus.argussec.org {
 	# Frontend: unknown paths like /login get index.html so React can route them.
 	handle {
 		header X-Frame-Options "DENY"
+		# index.html must be rechecked on every load, or browsers keep running an old build after a
+		# deploy. Files under /assets/ have a content hash in their name, so they can be kept forever.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@app not path /assets/*
+		header @app Cache-Control "no-cache"
 		root * /srv/www
 		try_files {path} /index.html
 		file_server

@@ -8,8 +8,8 @@ Ask *"How did Microsoft's cloud revenue change from 2022 to 2024?"* and it searc
 
 **Stack:** Python · FastAPI · PydanticAI · React · TypeScript · PostgreSQL (pgvector + full-text search) · Supabase · OpenAI · Docker · AWS EC2
 
-![An answer comparing risk factors across five companies, with numbered citations; the source panel shows the quoted sentence highlighted in Apple's FY2025 10-K](docs/images/answer-with-sources.png)
-*Each numbered chip is a citation. Clicking one opens the original filing page, scrolled to the quoted text and highlighted.*
+![Apple's net sales for five fiscal years with numbered citations and a column chart; the source panel shows the original FY2023 10-K income statement with the Total net sales row highlighted](docs/images/source-page-highlight.png)
+*Each numbered chip is a citation. Clicking one opens the original filing page, scrolled to the quoted row and highlighted. The chart is built only from cited figures.*
 
 ---
 
@@ -64,6 +64,14 @@ The full log of iterations, including the ones that failed, is in [docs/improvem
 | Start screen | A project with notes, pinned passages and a pinned chart |
 |---|---|
 | ![Start screen with suggested questions and the covered filings](docs/images/home.png) | ![A project page with notes, its chat, two pinned passages from Apple's 10-Ks and a pinned chart comparing Amazon and NVIDIA revenue in billions](docs/images/project-pinned.png) |
+
+| Cross-company comparison, checked against the filing | Says so when the filings can't answer |
+|---|---|
+| ![Amazon and NVIDIA net sales and operating expenses for FY2024 and FY2025 in billions, each cited; the source panel highlights the Consolidated net sales and operating expenses rows in Amazon's FY2025 10-K](docs/images/figures-and-source.png) | ![Asked for Tesla's employee count, the assistant explains the filings cover Apple, Amazon, Alphabet, Microsoft and NVIDIA, not Tesla, instead of guessing](docs/images/refusal.png) |
+
+| An earlier answer: risk factors across five companies |
+|---|
+| ![An answer comparing risk factors across five companies, with numbered citations; the source panel shows the quoted sentence highlighted in Apple's FY2025 10-K](docs/images/answer-with-sources.png) |
 
 ## How it works
 
