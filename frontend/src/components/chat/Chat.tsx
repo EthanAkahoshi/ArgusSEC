@@ -136,11 +136,16 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                   {project.name}
                 </Link>
               )}
-              {messages.map((message) => {
+              {messages.map((message, i) => {
                 if (message.role === 'user') {
+                  // A question moves left with its answer when that answer has a chart, so the chart never covers it.
+                  const next = messages[i + 1]
+                  const split = next?.role === 'assistant' && !!citationData(next)?.chart && !(busy && next === last)
                   return (
-                    <div key={message.id} className="flex flex-col">
-                      <div className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">{messageText(message)}</div>
+                    <div key={message.id} className={cn('flex flex-col', split && '@[1040px]:max-w-none!')}>
+                      <div className={cn('flex flex-col', split && COLUMN)}>
+                        <div className="max-w-[80%] self-end rounded-xl bg-muted px-3.5 py-2.5 whitespace-pre-wrap">{messageText(message)}</div>
+                      </div>
                     </div>
                   )
                 }
