@@ -141,3 +141,11 @@ def test_signed_out_users_are_refused():
         assert TestClient(app).post("/filings", json={"ticker": "TSLA", "fiscalYear": 2023}).status_code == 401
     finally:
         app.dependency_overrides.clear()
+
+
+def test_ticker_adds_are_off_without_an_sec_contact(created, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "SEC_USER_AGENT", None)
+    assert post({"ticker": "TSLA", "fiscalYear": 2023}).status_code == 503
+    assert created["requests"] == [] and created["jobs"] == []

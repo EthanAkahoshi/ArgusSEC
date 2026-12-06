@@ -64,6 +64,8 @@ async def list_filings(user: User, engine: Engine) -> dict[str, Any]:
 async def add_filing(
     body: NewFiling, user: User, engine: Engine, openai: OpenAIClient, background: BackgroundTasks
 ) -> dict[str, Any]:
+    if not settings.SEC_USER_AGENT:
+        raise HTTPException(503, "Adding 10-Ks by ticker is turned off. Upload a PDF instead.")
     try:
         request_id = await filings.create_request(engine, user.id, user.email, body.ticker, body.fiscal_year)
     except filings.Refused as refused:

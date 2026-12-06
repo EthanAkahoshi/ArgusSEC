@@ -19,6 +19,9 @@ const STATUS: Record<FilingRequest['status'], { label: string; tone: string }> =
 
 type Props = { onLoaded: (filings: Filings) => void }
 
+// Off on the live site, which takes PDF uploads only; the server refuses ticker adds without SEC_USER_AGENT.
+const TICKER_ADDS = false
+
 export default function DocumentsView({ onLoaded }: Props) {
   const [filings, setFilings] = useState<Filings | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -84,11 +87,12 @@ export default function DocumentsView({ onLoaded }: Props) {
         <div>
           <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-tight">Documents</h1>
           <p className="m-0 mt-1 text-sm text-muted-foreground">
-            The 10-K filings and PDFs the assistant answers from. Add any US public company's 10-K from SEC EDGAR, or
-            upload a PDF of your own; what you add is private to your account. Only you can search or cite it.
+            The shared 10-K filings and your own PDFs the assistant answers from. PDFs you upload are private to your
+            account: only you can search or cite them.
           </p>
         </div>
 
+        {TICKER_ADDS && (
         <form onSubmit={add} className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="ticker">Ticker</Label>
@@ -107,6 +111,7 @@ export default function DocumentsView({ onLoaded }: Props) {
             </p>
           )}
         </form>
+        )}
 
         {filings.requests.length > 0 && (
           <section>
@@ -125,6 +130,7 @@ export default function DocumentsView({ onLoaded }: Props) {
           </section>
         )}
 
+        {(TICKER_ADDS || filings.documents.length > 0) && (
         <section>
           <h2 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Your filings · private to you</h2>
           {filings.documents.length === 0 ? (
@@ -147,6 +153,7 @@ export default function DocumentsView({ onLoaded }: Props) {
             </ul>
           )}
         </section>
+        )}
 
         <UploadsSection filings={filings} onChange={load} />
 

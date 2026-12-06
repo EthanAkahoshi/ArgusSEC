@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     # NoDecode: accept a plain comma-separated string instead of JSON.
     ALLOWED_ORIGINS: Annotated[list[str], NoDecode]
     # SEC EDGAR refuses requests without a contact: "Name email@example.com" (sec.gov/os/accessing-edgar-data).
-    SEC_USER_AGENT: str
+    # Unset turns off adding 10-Ks by ticker (the live site offers PDF uploads only).
+    SEC_USER_AGENT: str | None = None
     # Where added filings' original pages go, for the source panel (Caddy serves it as /filings/).
     # Unset in local dev: the filing is still searchable, its page just isn't shown.
     FILINGS_DIR: Path | None = None
