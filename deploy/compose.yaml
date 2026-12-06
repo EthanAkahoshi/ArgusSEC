@@ -17,6 +17,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./www:/srv/www:ro
+      # The 25 original filings, named as on SEC.gov (aapl-20240928.htm).
+      - ./filings:/srv/filings:ro
       # Certificates live here; losing them would mean re-issuing on every restart.
       - caddy_data:/data
       - caddy_config:/config

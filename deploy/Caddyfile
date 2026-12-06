@@ -4,13 +4,21 @@ argus.argussec.org {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
 
+	# Original 10-K pages, shown in the source panel. Only this site may frame them, and they run no scripts.
+	handle_path /filings/* {
+		header X-Frame-Options "SAMEORIGIN"
+		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'"
+		root * /srv/filings
+		file_server
+	}
+
 	# Backend: /api/threads reaches FastAPI as /threads.
 	handle_path /api/* {
+		header X-Frame-Options "DENY"
 		reverse_proxy api:8000 {
 			# Stream answers to the browser as they arrive instead of buffering them.
 			flush_interval -1
@@ -19,6 +27,7 @@ argus.argussec.org {
 
 	# Frontend: unknown paths like /login get index.html so React can route them.
 	handle {
+		header X-Frame-Options "DENY"
 		root * /srv/www
 		try_files {path} /index.html
 		file_server

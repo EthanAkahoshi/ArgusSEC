@@ -7,7 +7,7 @@ const SEPARATOR_ROW = /^\|[\s:|-]+\|?$/
 const MIN_PARTIAL_MATCH = 15
 
 // Same layout rules as the backend validator, so a row it accepted is found here too.
-function normalized(text: string): string {
+export function normalized(text: string): string {
   return text
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')

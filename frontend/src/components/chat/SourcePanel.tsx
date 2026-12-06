@@ -2,9 +2,11 @@ import { Check, ChevronLeft, ChevronRight, ExternalLink, Pin, X } from 'lucide-r
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import Excerpt from '@/components/chat/Excerpt'
+import FilingPage from '@/components/chat/FilingPage'
 import { Button } from '@/components/ui/button'
 import { api, type Pin as SavedPin } from '@/lib/api'
 import type { Citation } from '@/lib/chat-types'
+import { filingUrl } from '@/lib/filing'
 
 const FILED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -56,6 +58,7 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
     }
   }
 
+  const page = filingUrl(source.source_url)
   const where = [`Filed ${FILED_DATE.format(new Date(source.filing_date))}`, source.location]
   if (source.page !== null && source.section) where.push(source.section)
 
@@ -98,6 +101,13 @@ export default function SourcePanel({ citations, number, onSelect, onClose, thre
           <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">Quoted in the answer</h3>
           <p className="m-0 max-w-[720px] rounded-lg bg-quote px-3 py-2.5 text-sm whitespace-pre-line tabular-nums">{citation.quote}</p>
         </div>
+
+        {page && (
+          <div>
+            <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">On the page</h3>
+            <FilingPage key={page} url={page} quote={citation.quote} title={`${source.company} FY${source.fiscal_year} ${source.form}`} />
+          </div>
+        )}
 
         <div>
           <h3 className="m-0 mb-1.5 text-[13px] font-medium text-muted-foreground">In the filing</h3>
