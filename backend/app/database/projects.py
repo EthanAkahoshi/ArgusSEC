@@ -19,6 +19,7 @@ PIN_FIELDS = (
     "location",
     "created_at",
 )
+CHART_PIN_FIELDS = ("id", "project_id", "thread_id", "message_id", "chart", "created_at")
 UNIQUE_VIOLATION = "23505"
 
 
@@ -164,6 +165,84 @@ async def create_pin(
 async def delete_pin(db: AsyncClient, project_id: uuid.UUID, pin_id: uuid.UUID) -> bool:
     response = await (
         db.table("project_pins")
+        .delete()
+        .eq("id", str(pin_id))
+        .eq("project_id", str(project_id))
+        .execute()
+    )
+    return bool(response.data)
+
+
+async def get_answer(db: AsyncClient, message_id: uuid.UUID) -> Row | None:
+    """Assistant messages only: a user message's parts come from the browser."""
+    response = await (
+        db.table("chat_messages")
+        .select("id, thread_id, parts")
+        .eq("id", str(message_id))
+        .eq("role", "assistant")
+        .limit(1)
+        .execute()
+    )
+    return response.data[0] if response.data else None
+
+
+def answer_chart(message: Row) -> Row | None:
+    for part in message["parts"] or []:
+        if part.get("type") == "data-citations":
+            return part["data"].get("chart")
+    return None
+
+
+async def list_chart_pins(db: AsyncClient, project_id: uuid.UUID) -> list[Row]:
+    response = await (
+        db.table("project_chart_pins")
+        .select(", ".join(CHART_PIN_FIELDS))
+        .eq("project_id", str(project_id))
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return response.data
+
+
+async def find_chart_pin(
+    db: AsyncClient, project_id: uuid.UUID, message_id: uuid.UUID
+) -> Row | None:
+    response = await (
+        db.table("project_chart_pins")
+        .select(", ".join(CHART_PIN_FIELDS))
+        .eq("project_id", str(project_id))
+        .eq("message_id", str(message_id))
+        .limit(1)
+        .execute()
+    )
+    return response.data[0] if response.data else None
+
+
+async def create_chart_pin(
+    db: AsyncClient, project_id: uuid.UUID, message: Row, chart: Row
+) -> Row:
+    message_id = uuid.UUID(message["id"])
+    if existing := await find_chart_pin(db, project_id, message_id):
+        return existing
+    row = {
+        "project_id": str(project_id),
+        "thread_id": message["thread_id"],
+        "message_id": message["id"],
+        "chart": chart,
+    }
+    try:
+        response = await db.table("project_chart_pins").insert(row).execute()
+    except APIError as error:
+        # Same double-click race as passage pins: the unique constraint decides the winner.
+        if error.code != UNIQUE_VIOLATION:
+            raise
+        return await find_chart_pin(db, project_id, message_id)
+    return {key: response.data[0][key] for key in CHART_PIN_FIELDS}
+
+
+async def delete_chart_pin(db: AsyncClient, project_id: uuid.UUID, pin_id: uuid.UUID) -> bool:
+    response = await (
+        db.table("project_chart_pins")
         .delete()
         .eq("id", str(pin_id))
         .eq("project_id", str(project_id))

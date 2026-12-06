@@ -40,6 +40,10 @@ class NewPin(BaseModel):
     )
 
 
+class NewChartPin(BaseModel):
+    message_id: uuid.UUID = Field(validation_alias=AliasChoices("messageId", "message_id"))
+
+
 async def owned_project(db: AsyncClient, project_id: uuid.UUID, user: CurrentUser) -> chats.Row:
     project = await projects.get_project(db, project_id, user.id)
     if project is None:
@@ -135,5 +139,37 @@ async def create_pin(project_id: uuid.UUID, body: NewPin, user: User, db: Db) ->
 async def delete_pin(project_id: uuid.UUID, pin_id: uuid.UUID, user: User, db: Db) -> Response:
     await owned_project(db, project_id, user)
     if not await projects.delete_pin(db, project_id, pin_id):
+        raise HTTPException(404, "Pin not found")
+    return Response(status_code=204)
+
+
+@router.get("/projects/{project_id}/charts")
+async def list_chart_pins(project_id: uuid.UUID, user: User, db: Db) -> list[chats.Row]:
+    await owned_project(db, project_id, user)
+    return await projects.list_chart_pins(db, project_id)
+
+
+@router.post("/projects/{project_id}/charts", status_code=201)
+async def create_chart_pin(
+    project_id: uuid.UUID, body: NewChartPin, user: User, db: Db
+) -> chats.Row:
+    """The chart is copied from the stored answer; the browser only says which answer."""
+    await owned_project(db, project_id, user)
+    message = await projects.get_answer(db, body.message_id)
+    thread = message and await chats.get_thread(db, uuid.UUID(message["thread_id"]))
+    if not thread or thread["user_id"] != str(user.id):
+        raise HTTPException(404, "Answer not found")
+    chart = projects.answer_chart(message)
+    if chart is None:
+        raise HTTPException(422, "That answer has no chart")
+    return await projects.create_chart_pin(db, project_id, message, chart)
+
+
+@router.delete("/projects/{project_id}/charts/{pin_id}", status_code=204)
+async def delete_chart_pin(
+    project_id: uuid.UUID, pin_id: uuid.UUID, user: User, db: Db
+) -> Response:
+    await owned_project(db, project_id, user)
+    if not await projects.delete_chart_pin(db, project_id, pin_id):
         raise HTTPException(404, "Pin not found")
     return Response(status_code=204)

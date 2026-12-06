@@ -1,4 +1,4 @@
-import type { CopilotMessage } from '@/lib/chat-types'
+import type { ChartData, CopilotMessage } from '@/lib/chat-types'
 import { request } from '@/lib/http'
 
 export type Thread = { id: string; title: string | null; updated_at: string; project_id: string | null }
@@ -18,6 +18,15 @@ export type Pin = {
   created_at: string
 }
 
+export type ChartPin = {
+  id: string
+  project_id: string
+  thread_id: string | null
+  message_id: string | null
+  chart: ChartData
+  created_at: string
+}
+
 export const api = {
   listThreads: () => request<Thread[]>('GET', '/threads'),
   createThread: (projectId?: string) =>
@@ -34,4 +43,9 @@ export const api = {
   deleteThread: (threadId: string) => request<void>('DELETE', `/threads/${threadId}`),
   deletePin: (projectId: string, pinId: string) =>
     request<void>('DELETE', `/projects/${projectId}/pins/${pinId}`),
+  listChartPins: (projectId: string) => request<ChartPin[]>('GET', `/projects/${projectId}/charts`),
+  createChartPin: (projectId: string, messageId: string) =>
+    request<ChartPin>('POST', `/projects/${projectId}/charts`, { messageId }),
+  deleteChartPin: (projectId: string, pinId: string) =>
+    request<void>('DELETE', `/projects/${projectId}/charts/${pinId}`),
 }
