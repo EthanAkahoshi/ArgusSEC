@@ -1,19 +1,40 @@
-import { ExternalLink, FileText } from 'lucide-react'
+import { Check, ExternalLink, FileText, Pin } from 'lucide-react'
+import { useState } from 'react'
 
 import type { Citation } from '@/lib/chat-types'
 import { cn } from '@/lib/utils'
 
-type Props = { citations: Citation[]; selected: number | null; onSelect: (number: number) => void }
+type Props = {
+  citations: Citation[]
+  selected: number | null
+  onSelect: (number: number) => void
+  // Absent outside a project, where there is nowhere to pin to.
+  pin?: { isPinned: (citation: Citation) => boolean; onPin: (citation: Citation) => Promise<void> }
+}
 
 // One row per filing page, so three quotes from one table read as one source.
-export default function SourcesCard({ citations, selected, onSelect }: Props) {
-  const rows = new Map<string, { citation: Citation; numbers: number[] }>()
+export default function SourcesCard({ citations, selected, onSelect, pin }: Props) {
+  const [pinError, setPinError] = useState(false)
+  const rows = new Map<string, { citation: Citation; numbers: number[]; group: Citation[] }>()
   for (const citation of citations) {
     const { company, form, fiscal_year, location } = citation.source
     const key = `${company}|${form}|${fiscal_year}|${location}`
     const row = rows.get(key)
-    if (row) row.numbers.push(citation.number)
-    else rows.set(key, { citation, numbers: [citation.number] })
+    if (row) {
+      row.numbers.push(citation.number)
+      row.group.push(citation)
+    } else rows.set(key, { citation, numbers: [citation.number], group: [citation] })
+  }
+
+  // A row is one filing page, so pinning it pins every quote cited from that page.
+  async function pinRow(group: Citation[]) {
+    if (!pin) return
+    setPinError(false)
+    try {
+      for (const citation of group) if (!pin.isPinned(citation)) await pin.onPin(citation)
+    } catch {
+      setPinError(true)
+    }
   }
 
   return (
@@ -23,7 +44,9 @@ export default function SourcesCard({ citations, selected, onSelect }: Props) {
         Sources
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {[...rows.values()].map(({ citation: { source }, numbers }) => (
+        {[...rows.values()].map(({ citation: { source }, numbers, group }) => {
+          const pinned = !!pin && group.every(pin.isPinned)
+          return (
           <li key={numbers[0]} className="flex items-center gap-2 text-[13px]">
             <span className="flex shrink-0 gap-1">
               {numbers.map((number) => (
@@ -58,9 +81,26 @@ export default function SourcesCard({ citations, selected, onSelect }: Props) {
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
             )}
+            {pin && (
+              <button
+                type="button"
+                disabled={pinned}
+                aria-label={pinned ? `Source ${numbers.join(', ')} pinned` : `Pin source ${numbers.join(', ')} to project`}
+                onClick={() => pinRow(group)}
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:text-primary disabled:hover:bg-transparent"
+              >
+                {pinned ? <Check className="size-3.5" aria-hidden="true" /> : <Pin className="size-3.5" aria-hidden="true" />}
+              </button>
+            )}
           </li>
-        ))}
+          )
+        })}
       </ul>
+      {pinError && (
+        <p role="alert" className="m-0 text-xs text-muted-foreground">
+          Couldn't pin that. Try again.
+        </p>
+      )}
     </aside>
   )
 }

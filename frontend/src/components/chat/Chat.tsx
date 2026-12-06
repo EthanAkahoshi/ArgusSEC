@@ -122,6 +122,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
     setStopped(true)
   }
 
+  const sourcePin = projectId ? { isPinned, onPin: pinCitation } : undefined
   const selectedMessage = messages.find((message) => message.id === selection?.messageId)
   const selectedCitations = selectedMessage ? (citationData(selectedMessage)?.citations ?? []) : []
   const failure = status === 'error' && error ? failureNotice(error, failureReason(last)) : null
@@ -171,7 +172,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                 const side = !running && (citations.length > 0 || saved) && (
                   <>
                     {/* Wide screens only: on a phone these would push the next question far down. */}
-                    {citations.length > 0 && <SourcesCard citations={citations} selected={selected} onSelect={select} />}
+                    {citations.length > 0 && <SourcesCard citations={citations} selected={selected} onSelect={select} pin={sourcePin} />}
                     {saved && <SavedFigures project={project} pins={pins} />}
                   </>
                 )
@@ -214,7 +215,7 @@ export default function Chat({ threadId, initialMessages, onFinish, project, fir
                         {/* Wide screens only: on a phone these would push the next question far down. */}
                         {citations.length > 0 && (
                           <div className="hidden @[1040px]:block">
-                            <SourcesCard citations={citations} selected={selected} onSelect={select} />
+                            <SourcesCard citations={citations} selected={selected} onSelect={select} pin={sourcePin} />
                           </div>
                         )}
                         {saved && (
