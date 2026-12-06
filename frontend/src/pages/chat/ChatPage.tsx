@@ -47,6 +47,18 @@ export default function ChatPage() {
     }
   }
 
+  async function deleteChat(thread: Thread) {
+    if (!window.confirm(`Delete "${thread.title ?? 'New chat'}"? This can't be undone. Pins saved from it stay in their project.`)) return
+    try {
+      await api.deleteThread(thread.id)
+      setThreads((current) => current.filter((item) => item.id !== thread.id))
+      setError(null)
+      if (thread.id === threadId) navigate('/')
+    } catch {
+      setError("Couldn't delete that chat. Try again in a moment.")
+    }
+  }
+
   function projectChanged(project: Project) {
     setProjects((current) => current.map((item) => (item.id === project.id ? project : item)))
   }
@@ -56,7 +68,7 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-svh">
-      <Sidebar threads={threads} projects={projects} projectsAvailable={projectsAvailable} onNewProject={newProject} />
+      <Sidebar threads={threads} projects={projects} projectsAvailable={projectsAvailable} onNewProject={newProject} onDeleteThread={deleteChat} />
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-14 items-center border-b px-6 text-[13px] text-muted-foreground">
           10-K filings: Apple, Amazon, Alphabet, Microsoft, NVIDIA · FY2021–25

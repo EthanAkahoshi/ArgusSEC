@@ -46,6 +46,18 @@ async def get_thread(db: AsyncClient, thread_id: uuid.UUID) -> Row | None:
     return response.data[0] if response.data else None
 
 
+async def delete_thread(db: AsyncClient, thread_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    """Messages and citations go with it (FK cascade); pins made from it stay in their project."""
+    response = await (
+        db.table("chat_threads")
+        .delete()
+        .eq("id", str(thread_id))
+        .eq("user_id", str(user_id))
+        .execute()
+    )
+    return bool(response.data)
+
+
 async def list_messages(db: AsyncClient, thread_id: uuid.UUID) -> list[Row]:
     response = await (
         db.table("chat_messages")

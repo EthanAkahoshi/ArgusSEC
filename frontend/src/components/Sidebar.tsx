@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -18,9 +18,10 @@ type Props = {
   projects: Project[]
   projectsAvailable: boolean
   onNewProject: () => void
+  onDeleteThread: (thread: Thread) => void
 }
 
-export default function Sidebar({ threads, projects, projectsAvailable, onNewProject }: Props) {
+export default function Sidebar({ threads, projects, projectsAvailable, onNewProject, onDeleteThread }: Props) {
   return (
     <aside className="flex w-64 shrink-0 flex-col gap-4 border-r bg-sidebar px-3 py-4">
       <div className="px-2 py-1">
@@ -50,9 +51,20 @@ export default function Sidebar({ threads, projects, projectsAvailable, onNewPro
         )}
         <div className={LABEL}>Recent chats</div>
         {threads.map((thread) => (
-          <NavLink key={thread.id} to={`/chat/${thread.id}`} className={itemClass}>
-            {thread.title ?? 'New chat'}
-          </NavLink>
+          <div key={thread.id} className="group relative">
+            <NavLink to={`/chat/${thread.id}`} className={(state) => cn(itemClass(state), 'pr-10')}>
+              {thread.title ?? 'New chat'}
+            </NavLink>
+            {/* Shown on hover or keyboard focus, so the list stays calm. */}
+            <button
+              type="button"
+              aria-label={`Delete chat ${thread.title ?? 'New chat'}`}
+              onClick={() => onDeleteThread(thread)}
+              className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-background hover:text-destructive focus-visible:opacity-100"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         ))}
       </nav>
       <Button variant="outline" className="h-11" onClick={() => supabase.auth.signOut()}>

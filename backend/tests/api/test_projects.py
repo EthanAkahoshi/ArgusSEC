@@ -274,3 +274,16 @@ def test_pin_accepts_own_thread_but_not_someone_elses(client, chunk, db):
     response = client.post(url, json=pin_body(chunk, "| AWS | | |", threadId=thread["id"]))
     assert response.status_code == 404
     assert client.post(url, json=pin_body(chunk, threadId=str(uuid.uuid4()))).status_code == 404
+
+
+def test_delete_thread_removes_it_for_its_owner_only(client):
+    thread = client.post("/threads").json()
+    url = f"/threads/{thread['id']}"
+
+    as_bob()
+    assert client.delete(url).status_code == 404
+
+    app.dependency_overrides[get_current_user] = lambda: ALICE
+    assert client.delete(url).status_code == 204
+    assert client.get("/threads").json() == []
+    assert client.delete(url).status_code == 404

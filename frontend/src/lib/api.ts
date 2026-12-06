@@ -31,6 +31,7 @@ export const api = {
   listPins: (projectId: string) => request<Pin[]>('GET', `/projects/${projectId}/pins`),
   createPin: (projectId: string, pin: { chunkId: string; quote: string; threadId: string }) =>
     request<Pin>('POST', `/projects/${projectId}/pins`, pin),
+  deleteThread: (threadId: string) => request<void>('DELETE', `/threads/${threadId}`),
   deletePin: (projectId: string, pinId: string) =>
     request<void>('DELETE', `/projects/${projectId}/pins/${pinId}`),
 }

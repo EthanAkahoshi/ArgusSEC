@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from openai import AsyncOpenAI
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -35,6 +35,14 @@ async def owned_thread(db: AsyncClient, thread_id: uuid.UUID, user: CurrentUser)
 async def list_messages(thread_id: uuid.UUID, user: User, db: Db) -> list[chats.Row]:
     await owned_thread(db, thread_id, user)
     return await chats.list_messages(db, thread_id)
+
+
+@router.delete("/threads/{thread_id}", status_code=204)
+async def delete_thread(thread_id: uuid.UUID, user: User, db: Db) -> Response:
+    # The user filter in the delete is the guard; 404 for missing and not-yours alike.
+    if not await chats.delete_thread(db, thread_id, user.id):
+        raise HTTPException(404, "Thread not found")
+    return Response(status_code=204)
 
 
 @router.post("/chat/stream")
